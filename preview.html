@@ -1394,14 +1394,27 @@ menuScene.add(sky);
 // yulduzlar: video paytida (tunda) asta paydo bo'ladi
 const mStarGeo = new THREE.BufferGeometry();
 {
-  const N = 450, pos = new Float32Array(N * 3), rnd = (i) => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+  const N = 320, pos = new Float32Array(N * 3), sz = new Float32Array(N), ph = new Float32Array(N), rnd = (i) => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
   for (let i = 0; i < N; i++) {
-    const u = rnd(i), v = rnd(i + 1000), th = u * Math.PI * 2, y = 0.08 + v * 0.92, r = Math.sqrt(1 - y * y);
+    const u = rnd(i), v = rnd(i + 1000), th = u * Math.PI * 2, y = 0.06 + v * 0.94, r = Math.sqrt(1 - y * y);
     pos.set([Math.cos(th) * r * 1800, y * 1800, Math.sin(th) * r * 1800], i * 3);
+    const big = rnd(i + 2000); sz[i] = big > 0.93 ? 9 + big * 4 : 4 + big * 3.5; ph[i] = rnd(i + 3000) * 6.283;
   }
   mStarGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  mStarGeo.setAttribute('size', new THREE.BufferAttribute(sz, 1));
+  mStarGeo.setAttribute('phase', new THREE.BufferAttribute(ph, 1));
 }
-const mStarMat = new THREE.PointsMaterial({ color: 0xffffff, size: 2.2, sizeAttenuation: false, transparent: true, opacity: 0, depthWrite: false, fog: false });
+const mStarMat = new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending,
+  uniforms: { opacity: { value: 0 }, time: { value: 0 } },
+  vertexShader: `attribute float size; attribute float phase; uniform float time; varying float vTw;
+    void main(){ vTw = 0.65 + 0.35 * sin(time * (1.2 + phase * 0.3) + phase);
+      gl_PointSize = size; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `uniform float opacity; varying float vTw;
+    void main(){ vec2 d = gl_PointCoord - 0.5; float r = length(d) * 2.0;
+      float a = smoothstep(1.0, 0.0, r); a = a * a;
+      gl_FragColor = vec4(vec3(1.0, 0.97, 0.9) * a * vTw * opacity, a * vTw * opacity); }`,
+});
 const mStars = new THREE.Points(mStarGeo, mStarMat);
 menuScene.add(mStars);
 let nightK = 0;
@@ -1411,7 +1424,7 @@ const NIGHT_CLOUD = new THREE.Color(0x3a4560), WHITE = new THREE.Color(0xffffff)
 function applyNight(k) {
   sky.material.uniforms.night.value = k;
   menuScene.fog.color.copy(DAY_FOG).lerp(NIGHT_FOG, k);
-  mStarMat.opacity = Math.max(0, (k - 0.35) / 0.65) * 0.75;
+  mStarMat.uniforms.opacity.value = Math.max(0, (k - 0.3) / 0.7);
   if (typeof cloudFloor !== 'undefined') cloudFloor.material.color.copy(DAY_FLOOR).lerp(NIGHT_FLOOR, k);
   if (typeof cloudMats !== 'undefined') cloudMats.forEach((m) => { m.color.copy(WHITE).lerp(NIGHT_CLOUD, k); m.opacity = 1 - 0.45 * k; });
 }
@@ -1494,7 +1507,7 @@ menuUI.add(panel);
 const vidEl = $('vidEl');
 const vidTex = new THREE.VideoTexture(vidEl);
 vidTex.colorSpace = THREE.SRGBColorSpace;
-const VID = { x: 304, y: 190, w: 1440, h: 810 };
+const VID = { x: 64, y: 40, w: 1920, h: 1080 };
 const vidMesh = new THREE.Mesh(curvedPlane(VID.w / CW * PW, VID.h / CH * PH, 48), new THREE.MeshBasicMaterial({ map: vidTex, fog: false, side: THREE.DoubleSide }));
 vidMesh.position.set(panel.position.x + ((VID.x + VID.w / 2) / CW - 0.5) * PW, panel.position.y - ((VID.y + VID.h / 2) / CH - 0.5) * PH, panel.position.z + 0.005);
 vidMesh.visible = false;
@@ -1509,11 +1522,11 @@ function drawPanel() {
   hits = [];
   const g = pg;
   g.clearRect(0, 0, CW, CH);
-  if (menuStack[menuStack.length - 1] === 'video' && videoState !== 'none') {
+  if (menuStack[menuStack.length - 1] === 'video') {
     // video paytida ekranda faqat video: panel foni, sarlavha va tugmalar yo'q
     if (!modelReady || pendingEnter) {
       g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = BF(34, 500); g.fillStyle = 'rgba(235,240,250,0.85)';
-      g.fillText(modelReady ? loadLine : (loadLine.startsWith('Model yuklanmoqda') ? loadLine : 'Model yuklanmoqda...'), CW / 2, VID.y + VID.h + 70);
+      g.fillText(modelReady ? loadLine : (loadLine.startsWith('Model yuklanmoqda') ? loadLine : 'Model yuklanmoqda...'), CW / 2, VID.y + VID.h + 60);
     }
     pTex.needsUpdate = true;
     return;
@@ -1724,7 +1737,8 @@ const menuFollow = { yaw: 0, target: 0, away: 0 };
 function menuUpdate(dt) {
   clouds.rotation.y += dt * 0.004;      // bulutlar sekin suzadi
   const nt = stage === 'video' ? 1 : 0;
-  if (Math.abs(nt - nightK) > 0.001) { nightK += (nt - nightK) * (1 - Math.exp(-dt * 1.4)); applyNight(nightK); }
+  if (Math.abs(nt - nightK) > 0.001) { nightK += (nt - nightK) * (1 - Math.exp(-dt * 2.2)); applyNight(nightK); }
+  mStarMat.uniforms.time.value += dt;
   if (inVR()) {
     // panel orqada qolsa (~60° dan ko'p, 1.2 s), sekin bosh qaragan tomonga qaytadi
     tmpE.setFromQuaternion(camera.quaternion, 'YXZ');
@@ -1789,7 +1803,7 @@ function startVideo() {
       vidEl.play().catch(() => { logEvent("Video ijro etilmadi"); });
     });
   };
-  vidEl.onerror = () => { if (stage !== 'video') return; logEvent("Video fayli yo'q: joy ushlagich ko'rsatildi"); videoState = 'none'; vidMesh.visible = false; panelDirty = true; };
+  vidEl.onerror = () => { if (stage !== 'video') return; logEvent("Video ochilmadi: maydonga o'tamiz"); videoState = 'none'; vidMesh.visible = false; panelDirty = true; setTimeout(() => { if (stage === 'video') whiteTransition(); }, 1500); };
   vidEl.onended = () => { logEvent('Video tugadi'); whiteTransition(); };
   vidEl.volume = 1;
   vidEl.src = VIDEO_URL;
