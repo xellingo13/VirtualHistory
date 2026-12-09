@@ -1,6 +1,7 @@
 // Virtual History: oflayn kesh. Modellar (.glb) birinchi ochilganda keshga olinadi.
 const VERSION = 'vh-v8-cache';
 const MEDIA = 'vh-media-1';   // doimiy kesh: modellar va video (sayt yangilanganda o'chmaydi)
+// DIQQAT: model yoki video fayli o'zgarsa — fayl NOMINI o'zgartiring (masalan model_4k_v2.glb) yoki MEDIA nomini oshiring, aks holda eski nusxa keshdan beriladi
 const VIDEO = 'video/registon.mp4';
 const FILES = [
  "./",
