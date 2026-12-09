@@ -1474,6 +1474,22 @@ menuScene.add(clouds);
   }
 }
 // bulutlar ostidagi tekis oq qatlam (bo'shliq ko'rinmasin)
+// tutun (tuman): Registon bosilganda atrofni asta qoplaydi
+const smokeMats = [1, 2, 3, 4].map((k) => new THREE.SpriteMaterial({ map: cloudTexture(k + 10), transparent: true, opacity: 0, depthWrite: false, fog: false, color: 0xc8ccd4 }));
+const smoke = new THREE.Group(); smoke.visible = false;
+{
+  const rnd = (i) => { const x = Math.sin(i * 91.7 + 17.3) * 43758.5453; return x - Math.floor(x); };
+  for (let i = 0; i < 46; i++) {
+    const sp = new THREE.Sprite(smokeMats[i % 4]);
+    const a = rnd(i) * Math.PI * 2, r = 4.5 + rnd(i + 50) * 22, sc = 7 + rnd(i + 100) * 13;
+    sp.position.set(Math.cos(a) * r, -2 + rnd(i + 150) * 7, Math.sin(a) * r);
+    sp.scale.set(sc, sc * 0.6, 1); sp.renderOrder = 1; sp.userData.v = 0.15 + rnd(i + 200) * 0.25;
+    smoke.add(sp);
+  }
+}
+menuScene.add(smoke);
+const SMOKE_DAY = new THREE.Color(0xd6dae2), SMOKE_NIGHT = new THREE.Color(0x2a3248);
+let smokeK = 0, nightP = 0;
 const cloudFloor = new THREE.Mesh(new THREE.CircleGeometry(1500, 48), new THREE.MeshBasicMaterial({ color: 0xeef5fb, fog: true }));
 cloudFloor.rotation.x = -Math.PI / 2; cloudFloor.position.y = -22;
 menuScene.add(cloudFloor);
@@ -1503,15 +1519,17 @@ panel.position.set(0, 1.55, -2.7);
 const menuUI = new THREE.Group();   // panel + video ekrani (ochkida orqaga o'girilsa, oldinga qaytadi)
 menuScene.add(menuUI);
 menuUI.add(panel);
+panel.renderOrder = 10;
 // video ekrani (video fayli bo'lsa, panel ustida)
 const vidEl = $('vidEl');
 const vidTex = new THREE.VideoTexture(vidEl);
 vidTex.colorSpace = THREE.SRGBColorSpace;
-const VID = { x: 64, y: 40, w: 1920, h: 1080 };
+const VID = { x: 104, y: 76, w: 1840, h: 1035 };
 const vidMesh = new THREE.Mesh(curvedPlane(VID.w / CW * PW, VID.h / CH * PH, 48), new THREE.MeshBasicMaterial({ map: vidTex, fog: false, side: THREE.DoubleSide }));
 vidMesh.position.set(panel.position.x + ((VID.x + VID.w / 2) / CW - 0.5) * PW, panel.position.y - ((VID.y + VID.h / 2) / CH - 0.5) * PH, panel.position.z + 0.005);
 vidMesh.visible = false;
 menuUI.add(vidMesh);
+vidMesh.renderOrder = 11;
 
 let hits = [], hoverId = null, panelDirty = true, videoState = 'none', loadLine = 'Model yuklanmoqda...';
 function rr(x, y, w, h, r) { pg.beginPath(); pg.roundRect(x, y, w, h, r); }
@@ -1522,22 +1540,27 @@ function drawPanel() {
   hits = [];
   const g = pg;
   g.clearRect(0, 0, CW, CH);
+  const glass = () => {
+    rr(8, 8, CW - 16, CH - 16, 56);
+    const bg = g.createLinearGradient(0, 0, 0, CH);
+    bg.addColorStop(0, 'rgba(10,22,42,0.86)'); bg.addColorStop(1, 'rgba(8,16,32,0.9)');
+    g.fillStyle = bg; g.fill();
+    g.lineWidth = 4; g.strokeStyle = 'rgba(212,175,95,0.85)'; g.stroke();
+    rr(26, 26, CW - 52, CH - 52, 44); g.lineWidth = 1.5; g.strokeStyle = 'rgba(212,175,95,0.35)'; g.stroke();
+  };
   if (menuStack[menuStack.length - 1] === 'video') {
-    // video paytida ekranda faqat video: panel foni, sarlavha va tugmalar yo'q
+    // video paytida: panel o'zgarmaydi, ichida faqat video (sarlavha va tugmalar yo'q)
+    glass();
+    rr(VID.x, VID.y, VID.w, VID.h, 18); g.fillStyle = '#05080f'; g.fill();
     if (!modelReady || pendingEnter) {
       g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = BF(34, 500); g.fillStyle = 'rgba(235,240,250,0.85)';
-      g.fillText(modelReady ? loadLine : (loadLine.startsWith('Model yuklanmoqda') ? loadLine : 'Model yuklanmoqda...'), CW / 2, VID.y + VID.h + 60);
+      g.fillText(modelReady ? loadLine : (loadLine.startsWith('Model yuklanmoqda') ? loadLine : 'Model yuklanmoqda...'), CW / 2, VID.y + VID.h + 62);
     }
     pTex.needsUpdate = true;
     return;
   }
   // shisha fon
-  rr(8, 8, CW - 16, CH - 16, 56);
-  const bg = g.createLinearGradient(0, 0, 0, CH);
-  bg.addColorStop(0, 'rgba(10,22,42,0.86)'); bg.addColorStop(1, 'rgba(8,16,32,0.9)');
-  g.fillStyle = bg; g.fill();
-  g.lineWidth = 4; g.strokeStyle = 'rgba(212,175,95,0.85)'; g.stroke();
-  rr(26, 26, CW - 52, CH - 52, 44); g.lineWidth = 1.5; g.strokeStyle = 'rgba(212,175,95,0.35)'; g.stroke();
+  glass();
 
   const page = menuStack[menuStack.length - 1];
   // yuqori satr: orqaga + yo'l
@@ -1737,7 +1760,18 @@ const menuFollow = { yaw: 0, target: 0, away: 0 };
 function menuUpdate(dt) {
   clouds.rotation.y += dt * 0.004;      // bulutlar sekin suzadi
   const nt = stage === 'video' ? 1 : 0;
-  if (Math.abs(nt - nightK) > 0.001) { nightK += (nt - nightK) * (1 - Math.exp(-dt * 2.2)); applyNight(nightK); }
+  // tun: ~8 soniyada silliq qoplaydi (birdaniga emas); tutun ~3 soniyada ko'tariladi
+  nightP = Math.min(1, Math.max(0, nightP + (nt ? dt / 8 : -dt / 3)));
+  const nk = nightP * nightP * (3 - 2 * nightP);
+  if (Math.abs(nk - nightK) > 0.0005) { nightK = nk; applyNight(nightK); }
+  smokeK = Math.min(1, Math.max(0, smokeK + (nt ? dt / 3 : -dt / 2)));
+  smoke.visible = smokeK > 0.001;
+  if (smoke.visible) {
+    const op = smokeK * smokeK * (3 - 2 * smokeK) * (0.62 - 0.27 * nightK);
+    smokeMats.forEach((m, i) => { m.opacity = op; m.color.copy(SMOKE_DAY).lerp(SMOKE_NIGHT, nightK); m.rotation += dt * 0.02 * (i % 2 ? 1 : -1); });
+    smoke.children.forEach((sp) => { sp.position.y += dt * sp.userData.v * 0.3; if (sp.position.y > 6) sp.position.y = -2; });
+    smoke.rotation.y += dt * 0.01;
+  }
   mStarMat.uniforms.time.value += dt;
   if (inVR()) {
     // panel orqada qolsa (~60° dan ko'p, 1.2 s), sekin bosh qaragan tomonga qaytadi
