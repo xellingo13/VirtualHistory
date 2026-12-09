@@ -59,6 +59,8 @@
   body.info-open #hud { display: none; }
   body.info-open #bar { right: calc(min(430px, 94vw) + 24px); }
   body.menu #bar, body.menu #hud, body.menu #sub, body.menu #info { display: none !important; }
+  #credit { position: fixed; right: 10px; bottom: 6px; font: 400 10px Inter, system-ui, sans-serif; color: rgba(255,255,255,0.45); pointer-events: none; z-index: 5; }
+  body.menu #credit, body.film #credit { display: none; }
   .overlay { position: fixed; inset: 0; z-index: 20; color: #fff; overflow-y: auto;
              background: radial-gradient(1200px 700px at 70% -10%, rgba(37,184,176,.22), transparent 60%),
                          radial-gradient(900px 600px at 0% 110%, rgba(212,175,95,.16), transparent 60%), #0a0f1a; }
@@ -163,6 +165,7 @@ if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
 </div>
 
 <div id="info"></div>
+<div id="credit">3D model: Global Digital Heritage va GDH-Afrika · CC BY-NC</div>
 <div id="filmBlack"></div>
 <div id="vign"></div>
 <div id="buildYear"></div>
@@ -895,12 +898,14 @@ function wrapLines(text, maxW) {
   if (cur) lines.push(cur);
   return lines;
 }
+const CREDIT = '3D model: Global Digital Heritage va GDH-Afrika · CC BY-NC';
 function vrPanelUpdate() {
   const { sec, si } = tourSub();
   let card = null;
   for (const b of BUILD_SEQ) if (tourT >= b.t0 - 0.3 && tourT < b.t0 + BUILD_DUR + 0.6) card = [b.year, b.name];
   if (!card) for (const c of CARDS) if (tourT >= c[0] && tourT < c[1]) card = [c[2], c[3]];
-  const key = sec + '|' + si + '|' + (card ? card.join() : '');
+  const credit = tourT > tourTotal - 8;
+  const key = sec + '|' + si + '|' + (card ? card.join() : '') + (credit ? '|c' : '');
   vrPanel.visible = true;
   if (key === vrPanelKey) return;
   vrPanelKey = key;
@@ -924,6 +929,7 @@ function vrPanelUpdate() {
   vg.fillStyle = '#ffffff'; vg.font = "500 34px 'Inter', system-ui, sans-serif";
   const lines = si >= 0 ? wrapLines(SUBS[si][3], VCW - 104).slice(0, 4) : [];
   lines.forEach((ln, i) => vg.fillText(ln, 52, 292 + i * 46));
+  if (credit) { vg.textAlign = 'center'; vg.fillStyle = 'rgba(200,210,225,0.85)'; vg.font = "400 22px 'Inter', system-ui, sans-serif"; vg.fillText(CREDIT, VCW / 2, 454); }
   vTex.needsUpdate = true;
 }
 
@@ -1001,15 +1007,18 @@ const BUILD_SEQ = [
   { zi: 2, t0: 14.5, year: '1619', name: 'Sher-Dor madrasasi' },
   { zi: 0, t0: 20.0, year: '1646', name: 'Tilya-Kori madrasasi' },
 ];
-let BUILD_DUR = 5, BUILD_TOP = 55, BUILD_END = 27.5;
+let BUILD_DUR = 5, BUILD_TOP = 58, BUILD_END = 29.5;
+// uchala madrasa chiqib bo'lgach (20 + 5 = 25 s) qolgan hamma narsa 4 soniyada pastdan chiqadi
+let OTHERS_T0 = 25.0, OTHERS_DUR = 4.0;
 if (FILM) {   // filmda: Ulug'bek XV asr bo'limida, Sher-Dor va Tilya-Kori XVII asr bo'limida o'sib chiqadi
   BUILD_SEQ[0].t0 = 17.5; BUILD_SEQ[1].t0 = 44.0; BUILD_SEQ[2].t0 = 47.0;
-  BUILD_DUR = 4.5; BUILD_END = 53;
+  BUILD_DUR = 4.5; BUILD_END = 53; OTHERS_T0 = -1;   // filmda: atrof doim ko'rinadi
 }
 const BU = {
   uReveal: { value: [1e4, 1e4, 1e4] },
   uZone: { value: ZONES.map(([, x0, x1, z0, z1]) => new THREE.Vector4(x0, x1, z0, z1)) },
   uBase: { value: 0 },
+  uOther: { value: 1e4 },
   uSpotC: { value: [new THREE.Vector3(), new THREE.Vector3()] },
   uSpotH: { value: [new THREE.Vector3(0.001, 0.001, 0.001), new THREE.Vector3(0.001, 0.001, 0.001)] },
   uSpotAmt: { value: 0 },
@@ -1024,19 +1033,26 @@ function patchBuildMaterial(m) {
     Object.assign(sh.uniforms, BU);
     sh.vertexShader = 'varying vec3 vBuildW;\n' + sh.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\n  vBuildW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-    sh.fragmentShader = 'varying vec3 vBuildW;\nuniform float uReveal[3];\nuniform vec4 uZone[3];\nuniform float uBase;\nuniform vec3 uSpotC[2];\nuniform vec3 uSpotH[2];\nuniform float uSpotAmt;\nuniform float uNight;\nuniform float uGold;\nuniform float uTime;\n' +
+    sh.fragmentShader = 'varying vec3 vBuildW;\nuniform float uReveal[3];\nuniform vec4 uZone[3];\nuniform float uBase;\nuniform float uOther;\nuniform vec3 uSpotC[2];\nuniform vec3 uSpotH[2];\nuniform float uSpotAmt;\nuniform float uNight;\nuniform float uGold;\nuniform float uTime;\n' +
       sh.fragmentShader
         .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-  float buildEdge = 0.0;
+  float buildEdge = 0.0, dustEdge = 0.0;
+  bool inZ = false;
   for (int i = 0; i < 3; i++) {
     vec4 z = uZone[i];
-    if (vBuildW.x > z.x && vBuildW.x < z.y && vBuildW.z > z.z && vBuildW.z < z.w && vBuildW.y > uBase) {
+    if (vBuildW.x > z.x && vBuildW.x < z.y && vBuildW.z > z.z && vBuildW.z < z.w) {
+      inZ = true;
       if (vBuildW.y > uReveal[i]) discard;
       buildEdge = max(buildEdge, 1.0 - clamp((uReveal[i] - vBuildW.y) / 0.9, 0.0, 1.0));
     }
+  }
+  if (!inZ && uOther < 9000.0) {          // madrasalardan tashqari hamma narsa: pastdan yuqoriga paydo bo'ladi
+    if (vBuildW.y > uOther) discard;
+    dustEdge = 1.0 - clamp((uOther - vBuildW.y) / 2.5, 0.0, 1.0);
   }`)
         .replace('#include <dithering_fragment>', `#include <dithering_fragment>
   gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(1.0, 0.85, 0.5) * 1.5, buildEdge);
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.86, 0.76, 0.58), dustEdge * 0.75);
   if (uGold > 0.001) {          // Tilya-Kori: oltin jilo
     vec4 tz = uZone[0];
     if (vBuildW.x > tz.x && vBuildW.x < tz.y && vBuildW.z > tz.z && vBuildW.z < tz.w && vBuildW.y > uBase) {
@@ -1057,7 +1073,7 @@ function patchBuildMaterial(m) {
   }
   gl_FragColor.rgb *= mix(vec3(1.0), vec3(0.30, 0.36, 0.62), uNight);`);
   };
-  m.customProgramCacheKey = () => 'build-v2';
+  m.customProgramCacheKey = () => 'build-v3';
   m.needsUpdate = true;
 }
 let buildLabelShown = '';
@@ -1067,9 +1083,10 @@ function buildUpdate() {
   let label = '';
   BUILD_SEQ.forEach((b) => {
     const u = clamp((tourT - b.t0) / BUILD_DUR, 0, 1);
-    BU.uReveal.value[b.zi] = active ? plazaY + 1.0 + ease(u) * BUILD_TOP : 1e4;
+    BU.uReveal.value[b.zi] = active ? plazaY - 3.0 + ease(u) * (BUILD_TOP + 4) : 1e4;
     if (active && !FILM && tourT >= b.t0 - 0.3 && tourT < b.t0 + BUILD_DUR + 0.6) label = b.year + '|' + b.name;
   });
+  BU.uOther.value = (active && OTHERS_T0 >= 0) ? plazaY - 3.0 + ease(clamp((tourT - OTHERS_T0) / OTHERS_DUR, 0, 1)) * 75 : 1e4;
   if (!label && mode === 'tour' && !TRAILER) for (const c of CARDS) if (tourT >= c[0] && tourT < c[1]) label = c[2] + '|' + c[3];
   if (label !== buildLabelShown) {
     buildLabelShown = label;
@@ -1129,13 +1146,66 @@ scene.add(sparks);
 const frameMat = new THREE.LineBasicMaterial({ color: 0xf6d27a, transparent: true, opacity: 0, depthTest: false, fog: false });
 const frames = [0, 1].map(() => { const f = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)), frameMat); f.visible = false; f.renderOrder = 50; scene.add(f); return f; });
 
-// qurilish paytida bo'sh qolgan joylar ostidagi qum rangli yer
-const sandGround = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1400), new THREE.MeshBasicMaterial({ color: 0xc9b48c, fog: false }));
-sandGround.rotation.x = -Math.PI / 2; sandGround.visible = false;
+// qurilish paytida: cho'l va qum barxanlari (markazda tekis maydon, atrofda barxanlar)
+const DUNE_C = { x: 19, z: 20 };
+const sandGround = (() => {
+  const geo = new THREE.PlaneGeometry(1800, 1800, 220, 220);
+  geo.rotateX(-Math.PI / 2);
+  const pos = geo.attributes.position, col = new Float32Array(pos.count * 3);
+  const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const cA = new THREE.Color(0xc9a46a), cB = new THREE.Color(0xe8cf9a), cS = new THREE.Color(0xa8844e);
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i) + DUNE_C.x, z = pos.getZ(i) + DUNE_C.z;
+    const r = Math.hypot(x - DUNE_C.x, z - DUNE_C.z);
+    const ridge = Math.pow(Math.abs(Math.sin(x * 0.016 + Math.sin(z * 0.0065) * 1.9)), 1.6);
+    let h = 11 * ridge + 5 * Math.sin(z * 0.012 + x * 0.004) + 3.2 * Math.sin((x + z) * 0.027) + 1.6 * Math.sin(x * 0.051 - z * 0.033);
+    h = (h + 6) * sm(165, 290, r) + 0.6 * sm(120, 170, r);
+    pos.setY(i, h);
+    const c = cA.clone().lerp(cB, Math.min(1, Math.max(0, h / 22 + ridge * 0.25))).lerp(cS, 0.25 * (1 - ridge) * sm(165, 290, r));
+    col.set([c.r, c.g, c.b], i * 3);
+  }
+  for (let i = 0; i < pos.count; i++) pos.setX(i, pos.getX(i) + DUNE_C.x), pos.setZ(i, pos.getZ(i) + DUNE_C.z);
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  geo.computeVertexNormals();
+  // mayda qum to'lqinchalari (tekstura)
+  const cvs = document.createElement('canvas'); cvs.width = cvs.height = 256; const g2 = cvs.getContext('2d');
+  g2.fillStyle = '#d8d8d8'; g2.fillRect(0, 0, 256, 256);
+  for (let y = 0; y < 256; y += 2) { const w = Math.sin(y * 0.35) * 0.5 + 0.5; g2.fillStyle = `rgba(${w > 0.5 ? 255 : 150},${w > 0.5 ? 255 : 150},${w > 0.5 ? 255 : 150},0.18)`; g2.fillRect(0, y + Math.sin(y) * 2, 256, 2); }
+  const rip = new THREE.CanvasTexture(cvs); rip.wrapS = rip.wrapT = THREE.RepeatWrapping; rip.repeat.set(260, 260); rip.colorSpace = THREE.SRGBColorSpace;
+  const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, map: rip }));
+  m.visible = false;
+  return m;
+})();
 scene.add(sandGround);
+const duneSun = new THREE.DirectionalLight(0xfff1d6, 1.6); duneSun.position.set(-300, 260, 180); scene.add(duneSun);
+// chang/tutun to'lqini: qolgan narsalar pastdan chiqayotganda yer bo'ylab ko'tariladi
+const dustMats = [1, 2, 3, 4].map((k) => new THREE.SpriteMaterial({ map: cloudTexture(k + 20), transparent: true, opacity: 0, depthWrite: false, color: 0xd9c59e }));
+const dust = new THREE.Group(); dust.visible = false;
+{
+  const rnd = (i) => { const x = Math.sin(i * 57.3 + 9.1) * 43758.5453; return x - Math.floor(x); };
+  for (let i = 0; i < 80; i++) {
+    const sp = new THREE.Sprite(dustMats[i % 4]);
+    const a = rnd(i) * Math.PI * 2, r = 25 + rnd(i + 99) * 170, sc = 16 + rnd(i + 199) * 30;
+    sp.userData = { x: DUNE_C.x + Math.cos(a) * r, z: DUNE_C.z + Math.sin(a) * r, sc, v: 0.6 + rnd(i + 299) * 1.2 };
+    sp.scale.set(sc, sc * 0.55, 1);
+    dust.add(sp);
+  }
+}
+scene.add(dust);
 function fxUpdate(time) {
   sandGround.visible = mode === 'tour' && !TRAILER && tourT < BUILD_END;
-  sandGround.position.y = plazaY - 0.35;
+  // barxanlar: qolgan narsalar chiqayotganda yerga cho'kadi
+  const sink = OTHERS_T0 >= 0 ? clamp((tourT - OTHERS_T0) / OTHERS_DUR, 0, 1) : 0;
+  sandGround.position.y = plazaY + 0.15 - sink * sink * 14;
+  duneSun.visible = sandGround.visible;
+  // chang to'lqini: 24.6 s dan ko'tariladi, ~31 s da tarqaladi
+  const dt0 = OTHERS_T0 - 0.4, denv = (mode === 'tour' && !TRAILER && OTHERS_T0 >= 0) ? Math.min(clamp((tourT - dt0) / 1.4, 0, 1), 1 - clamp((tourT - (OTHERS_T0 + 3.5)) / 2.5, 0, 1)) : 0;
+  dust.visible = denv > 0.001;
+  if (dust.visible) {
+    dustMats.forEach((m) => { m.opacity = denv * 0.6; });
+    const el = Math.max(0, tourT - dt0);
+    dust.children.forEach((sp) => { const u = sp.userData; sp.position.set(u.x, plazaY + u.sc * 0.18 + el * u.v, u.z); const k = 1 + el * 0.12; sp.scale.set(u.sc * k, u.sc * 0.55 * k, 1); });
+  }
   if (FILM) {   // boshida qora pardadan chiqish, oxirida qorayish
     const blk = mode === 'tour' ? Math.max(1 - clamp((tourT - 1.5) / 3, 0, 1), clamp((tourT - 94.5) / 2, 0, 1)) : 1;
     $('filmBlack').style.opacity = blk.toFixed(3);
@@ -1324,7 +1394,7 @@ for (let i = 0; i < 2; i++) {
     if (vidNeedsUnmute && !vidEl.paused) { vidEl.muted = false; vidNeedsUnmute = false; }
     if (stage !== 'app') vrMenuSelect(c); else if (mode !== 'tour') teleportFrom(c);
   });
-  c.addEventListener('squeezestart', () => { if (stage === 'app' && mode === 'tour') jumpLeg(1); });   // yon tugma: keyingi bo'lim
+  c.addEventListener('squeezestart', () => { if (stage === 'app' && mode === 'tour') jumpLeg(1); else if (stage === 'video') whiteTransition(); });   // yon tugma: keyingi bo'lim / videoni o'tkazish
   c.add(new THREE.Line(
     new THREE.BufferGeometry().setFromPoints([V(0, 0, 0), V(0, 0, -5)]),
     new THREE.LineBasicMaterial({ color: 0xffffff })));
@@ -1369,19 +1439,59 @@ const SUN_DIR = new THREE.Vector3(-0.55, 0.32, -0.77).normalize();
 // osmon: gradient + quyosh
 const sky = new THREE.Mesh(new THREE.SphereGeometry(2000, 48, 24), new THREE.ShaderMaterial({
   side: THREE.BackSide, depthWrite: false, fog: false,
-  uniforms: { sun: { value: SUN_DIR } },
+  uniforms: { sun: { value: SUN_DIR }, night: { value: 0 } },
   vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-  fragmentShader: `varying vec3 vDir; uniform vec3 sun;
+  fragmentShader: `varying vec3 vDir; uniform vec3 sun; uniform float night;
     void main(){
       float h = clamp(vDir.y, -1.0, 1.0);
       vec3 zen = vec3(0.16, 0.42, 0.82), mid = vec3(0.45, 0.68, 0.93), hor = vec3(0.86, 0.93, 0.98);
       vec3 c = h > 0.0 ? mix(mix(hor, mid, smoothstep(0.0, 0.25, h)), zen, smoothstep(0.2, 0.9, h)) : hor;
       float s = max(dot(normalize(vDir), sun), 0.0);
-      c += vec3(1.0, 0.95, 0.82) * (pow(s, 900.0) * 3.0 + pow(s, 40.0) * 0.35 + pow(s, 6.0) * 0.12);
+      c += vec3(1.0, 0.95, 0.82) * (pow(s, 900.0) * 3.0 + pow(s, 40.0) * 0.35 + pow(s, 6.0) * 0.12) * (1.0 - night);
+      vec3 nz = vec3(0.012, 0.02, 0.06), nh = vec3(0.07, 0.09, 0.17);
+      vec3 nc = h > 0.0 ? mix(nh, nz, smoothstep(0.0, 0.6, h)) : nh;
+      c = mix(c, nc, night);
       gl_FragColor = vec4(min(c, vec3(1.0)), 1.0);
     }`,
 }));
 menuScene.add(sky);
+// yulduzlar: video paytida (tunda) asta paydo bo'ladi
+const mStarGeo = new THREE.BufferGeometry();
+{
+  const N = 320, pos = new Float32Array(N * 3), sz = new Float32Array(N), ph = new Float32Array(N), rnd = (i) => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+  for (let i = 0; i < N; i++) {
+    const u = rnd(i), v = rnd(i + 1000), th = u * Math.PI * 2, y = 0.06 + v * 0.94, r = Math.sqrt(1 - y * y);
+    pos.set([Math.cos(th) * r * 1800, y * 1800, Math.sin(th) * r * 1800], i * 3);
+    const big = rnd(i + 2000); sz[i] = big > 0.93 ? 9 + big * 4 : 4 + big * 3.5; ph[i] = rnd(i + 3000) * 6.283;
+  }
+  mStarGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  mStarGeo.setAttribute('size', new THREE.BufferAttribute(sz, 1));
+  mStarGeo.setAttribute('phase', new THREE.BufferAttribute(ph, 1));
+}
+const mStarMat = new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending,
+  uniforms: { opacity: { value: 0 }, time: { value: 0 } },
+  vertexShader: `attribute float size; attribute float phase; uniform float time; varying float vTw;
+    void main(){ vTw = 0.65 + 0.35 * sin(time * (1.2 + phase * 0.3) + phase);
+      gl_PointSize = size; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `uniform float opacity; varying float vTw;
+    void main(){ vec2 d = gl_PointCoord - 0.5; float r = length(d) * 2.0;
+      float a = smoothstep(1.0, 0.0, r); a = a * a;
+      gl_FragColor = vec4(vec3(1.0, 0.97, 0.9) * a * vTw * opacity, a * vTw * opacity); }`,
+});
+const mStars = new THREE.Points(mStarGeo, mStarMat);
+menuScene.add(mStars);
+let nightK = 0;
+const DAY_FOG = HORIZON.clone(), NIGHT_FOG = new THREE.Color(0x0b1020);
+const DAY_FLOOR = new THREE.Color(0xeef5fb), NIGHT_FLOOR = new THREE.Color(0x1a2233);
+const NIGHT_CLOUD = new THREE.Color(0x3a4560), WHITE = new THREE.Color(0xffffff);
+function applyNight(k) {
+  sky.material.uniforms.night.value = k;
+  menuScene.fog.color.copy(DAY_FOG).lerp(NIGHT_FOG, k);
+  mStarMat.uniforms.opacity.value = Math.max(0, (k - 0.3) / 0.7);
+  if (typeof cloudFloor !== 'undefined') cloudFloor.material.color.copy(DAY_FLOOR).lerp(NIGHT_FLOOR, k);
+  if (typeof cloudMats !== 'undefined') cloudMats.forEach((m) => { m.color.copy(WHITE).lerp(NIGHT_CLOUD, k); m.opacity = 1 - 0.45 * k; });
+}
 
 // bulut teksturasi (yumshoq oq to'plar), kod bilan chiziladi: tashqi fayl kerak emas
 function cloudTexture(seed) {
@@ -1428,6 +1538,22 @@ menuScene.add(clouds);
   }
 }
 // bulutlar ostidagi tekis oq qatlam (bo'shliq ko'rinmasin)
+// tutun (tuman): Registon bosilganda atrofni asta qoplaydi
+const smokeMats = [1, 2, 3, 4].map((k) => new THREE.SpriteMaterial({ map: cloudTexture(k + 10), transparent: true, opacity: 0, depthWrite: false, fog: false, color: 0xc8ccd4 }));
+const smoke = new THREE.Group(); smoke.visible = false;
+{
+  const rnd = (i) => { const x = Math.sin(i * 91.7 + 17.3) * 43758.5453; return x - Math.floor(x); };
+  for (let i = 0; i < 46; i++) {
+    const sp = new THREE.Sprite(smokeMats[i % 4]);
+    const a = rnd(i) * Math.PI * 2, r = 4.5 + rnd(i + 50) * 22, sc = 7 + rnd(i + 100) * 13;
+    sp.position.set(Math.cos(a) * r, -2 + rnd(i + 150) * 7, Math.sin(a) * r);
+    sp.scale.set(sc, sc * 0.6, 1); sp.renderOrder = 1; sp.userData.v = 0.15 + rnd(i + 200) * 0.25;
+    smoke.add(sp);
+  }
+}
+menuScene.add(smoke);
+const SMOKE_DAY = new THREE.Color(0xd6dae2), SMOKE_NIGHT = new THREE.Color(0x2a3248);
+let smokeK = 0, nightP = 0;
 const cloudFloor = new THREE.Mesh(new THREE.CircleGeometry(1500, 48), new THREE.MeshBasicMaterial({ color: 0xeef5fb, fog: true }));
 cloudFloor.rotation.x = -Math.PI / 2; cloudFloor.position.y = -22;
 menuScene.add(cloudFloor);
@@ -1439,20 +1565,35 @@ const pg = pCanvas.getContext('2d');
 const pTex = new THREE.CanvasTexture(pCanvas);
 pTex.colorSpace = THREE.SRGBColorSpace;
 pTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
-const panel = new THREE.Mesh(new THREE.PlaneGeometry(PW, PH), new THREE.MeshBasicMaterial({ map: pTex, transparent: true, fog: false, depthWrite: false }));
+// Panel egilgan monitor kabi: chetlari foydalanuvchi tomon ozgina bukilgan (silindr yoyi)
+const CURVE_R = 7.0;   // kattaroq = kamroq egilgan
+function curvedPlane(w, h, segs) {
+  const geo = new THREE.PlaneGeometry(w, h, segs, 1);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), a = x / CURVE_R;
+    pos.setX(i, CURVE_R * Math.sin(a));
+    pos.setZ(i, pos.getZ(i) + CURVE_R * (1 - Math.cos(a)));
+  }
+  pos.needsUpdate = true; geo.computeBoundingSphere(); geo.computeBoundingBox();
+  return geo;
+}
+const panel = new THREE.Mesh(curvedPlane(PW, PH, 64), new THREE.MeshBasicMaterial({ map: pTex, transparent: true, fog: false, depthWrite: false, side: THREE.DoubleSide }));
 panel.position.set(0, 1.55, -2.7);
 const menuUI = new THREE.Group();   // panel + video ekrani (ochkida orqaga o'girilsa, oldinga qaytadi)
 menuScene.add(menuUI);
 menuUI.add(panel);
+panel.renderOrder = 10;
 // video ekrani (video fayli bo'lsa, panel ustida)
 const vidEl = $('vidEl');
 const vidTex = new THREE.VideoTexture(vidEl);
 vidTex.colorSpace = THREE.SRGBColorSpace;
-const VID = { x: 304, y: 190, w: 1440, h: 810 };
-const vidMesh = new THREE.Mesh(new THREE.PlaneGeometry(VID.w / CW * PW, VID.h / CH * PH), new THREE.MeshBasicMaterial({ map: vidTex, fog: false }));
+const VID = { x: 104, y: 76, w: 1840, h: 1035 };
+const vidMesh = new THREE.Mesh(curvedPlane(VID.w / CW * PW, VID.h / CH * PH, 48), new THREE.MeshBasicMaterial({ map: vidTex, fog: false, side: THREE.DoubleSide }));
 vidMesh.position.set(panel.position.x + ((VID.x + VID.w / 2) / CW - 0.5) * PW, panel.position.y - ((VID.y + VID.h / 2) / CH - 0.5) * PH, panel.position.z + 0.005);
 vidMesh.visible = false;
 menuUI.add(vidMesh);
+vidMesh.renderOrder = 11;
 
 let hits = [], hoverId = null, panelDirty = true, videoState = 'none', loadLine = 'Model yuklanmoqda...';
 function rr(x, y, w, h, r) { pg.beginPath(); pg.roundRect(x, y, w, h, r); }
@@ -1463,13 +1604,27 @@ function drawPanel() {
   hits = [];
   const g = pg;
   g.clearRect(0, 0, CW, CH);
+  const glass = () => {
+    rr(8, 8, CW - 16, CH - 16, 56);
+    const bg = g.createLinearGradient(0, 0, 0, CH);
+    bg.addColorStop(0, 'rgba(10,22,42,0.86)'); bg.addColorStop(1, 'rgba(8,16,32,0.9)');
+    g.fillStyle = bg; g.fill();
+    g.lineWidth = 4; g.strokeStyle = 'rgba(212,175,95,0.85)'; g.stroke();
+    rr(26, 26, CW - 52, CH - 52, 44); g.lineWidth = 1.5; g.strokeStyle = 'rgba(212,175,95,0.35)'; g.stroke();
+  };
+  if (menuStack[menuStack.length - 1] === 'video') {
+    // video paytida: panel o'zgarmaydi, ichida faqat video (sarlavha va tugmalar yo'q)
+    glass();
+    rr(VID.x, VID.y, VID.w, VID.h, 18); g.fillStyle = '#05080f'; g.fill();
+    if (!modelReady || pendingEnter) {
+      g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = BF(34, 500); g.fillStyle = 'rgba(235,240,250,0.85)';
+      g.fillText(modelReady ? loadLine : (loadLine.startsWith('Model yuklanmoqda') ? loadLine : 'Model yuklanmoqda...'), CW / 2, VID.y + VID.h + 62);
+    }
+    pTex.needsUpdate = true;
+    return;
+  }
   // shisha fon
-  rr(8, 8, CW - 16, CH - 16, 56);
-  const bg = g.createLinearGradient(0, 0, 0, CH);
-  bg.addColorStop(0, 'rgba(10,22,42,0.86)'); bg.addColorStop(1, 'rgba(8,16,32,0.9)');
-  g.fillStyle = bg; g.fill();
-  g.lineWidth = 4; g.strokeStyle = 'rgba(212,175,95,0.85)'; g.stroke();
-  rr(26, 26, CW - 52, CH - 52, 44); g.lineWidth = 1.5; g.strokeStyle = 'rgba(212,175,95,0.35)'; g.stroke();
+  glass();
 
   const page = menuStack[menuStack.length - 1];
   // yuqori satr: orqaga + yo'l
@@ -1553,10 +1708,10 @@ function drawPanel() {
     if (!it.off) hits.push({ id, x, y, w: cw, h: ch, it });
   });
 
-  g.textAlign = 'center'; g.font = BF(32, 400); g.fillStyle = 'rgba(159,176,200,0.8)';
-  g.fillText(inVR() ? "Qo'l nurini kartaga qarating va tetikni bosing" : "Sichqoncha bilan sudrab atrofga qarang · kartani bosing", CW / 2, CH - 78);
-  g.font = BF(26, 400); g.fillStyle = 'rgba(159,176,200,0.6)';
-  g.fillText(loadLine, CW / 2, CH - 40);
+  if (!modelReady) {   // faqat model yuklanayotganda kichik holat yozuvi
+    g.textAlign = 'center'; g.font = BF(26, 400); g.fillStyle = 'rgba(159,176,200,0.6)';
+    g.fillText(loadLine, CW / 2, CH - 40);
+  }
   pTex.needsUpdate = true;
 }
 
@@ -1668,6 +1823,20 @@ function showMenuScene() {
 const menuFollow = { yaw: 0, target: 0, away: 0 };
 function menuUpdate(dt) {
   clouds.rotation.y += dt * 0.004;      // bulutlar sekin suzadi
+  const nt = stage === 'video' ? 1 : 0;
+  // tun: ~8 soniyada silliq qoplaydi (birdaniga emas); tutun ~3 soniyada ko'tariladi
+  nightP = Math.min(1, Math.max(0, nightP + (nt ? dt / 8 : -dt / 3)));
+  const nk = nightP * nightP * (3 - 2 * nightP);
+  if (Math.abs(nk - nightK) > 0.0005) { nightK = nk; applyNight(nightK); }
+  smokeK = Math.min(1, Math.max(0, smokeK + (nt ? dt / 3 : -dt / 2)));
+  smoke.visible = smokeK > 0.001;
+  if (smoke.visible) {
+    const op = smokeK * smokeK * (3 - 2 * smokeK) * (0.62 - 0.27 * nightK);
+    smokeMats.forEach((m, i) => { m.opacity = op; m.color.copy(SMOKE_DAY).lerp(SMOKE_NIGHT, nightK); m.rotation += dt * 0.02 * (i % 2 ? 1 : -1); });
+    smoke.children.forEach((sp) => { sp.position.y += dt * sp.userData.v * 0.3; if (sp.position.y > 6) sp.position.y = -2; });
+    smoke.rotation.y += dt * 0.01;
+  }
+  mStarMat.uniforms.time.value += dt;
   if (inVR()) {
     // panel orqada qolsa (~60° dan ko'p, 1.2 s), sekin bosh qaragan tomonga qaytadi
     tmpE.setFromQuaternion(camera.quaternion, 'YXZ');
@@ -1713,6 +1882,7 @@ function fadeUpdate(dt) {
 
 let vidNeedsUnmute = false;
 addEventListener('pointerdown', () => { if (vidNeedsUnmute && !vidEl.paused) { vidEl.muted = false; vidNeedsUnmute = false; } });
+addEventListener('keydown', (e) => { if (stage === 'video' && (e.key === 'Escape' || e.key === ' ')) whiteTransition(); });
 function stopVideo() { vidEl.pause(); vidEl.removeAttribute('src'); vidEl.load(); vidMesh.visible = false; videoState = 'none'; }
 function startVideo() {
   logEvent('Registon tanlandi: video oynasi ochildi');
@@ -1731,7 +1901,7 @@ function startVideo() {
       vidEl.play().catch(() => { logEvent("Video ijro etilmadi"); });
     });
   };
-  vidEl.onerror = () => { if (stage !== 'video') return; logEvent("Video fayli yo'q: joy ushlagich ko'rsatildi"); videoState = 'none'; vidMesh.visible = false; panelDirty = true; };
+  vidEl.onerror = () => { if (stage !== 'video') return; logEvent("Video ochilmadi: maydonga o'tamiz"); videoState = 'none'; vidMesh.visible = false; panelDirty = true; setTimeout(() => { if (stage === 'video') whiteTransition(); }, 1500); };
   vidEl.onended = () => { logEvent('Video tugadi'); whiteTransition(); };
   vidEl.volume = 1;
   vidEl.src = VIDEO_URL;
@@ -1760,10 +1930,9 @@ function enterApp() {
   fly = null;
   camera.fov = 60; camera.updateProjectionMatrix();
   mode = 'init';
-  if (inVR()) {                     // ochkida: avval sayohat, oxirida erkin yurish
-    vrState.shot = -1; vrState.fade = null; vrPanelKey = '';
-    setMode('tour');
-  } else setMode('walk');
+  // videodan keyin har doim sayohat boshlanadi (ochkida oxirida erkin yurishga o'tadi)
+  if (inVR()) { vrState.shot = -1; vrState.fade = null; vrPanelKey = ''; }
+  setMode('tour');
 }
 $('bMenu').onclick = () => {
   stage = 'menu';
