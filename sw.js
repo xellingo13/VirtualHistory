@@ -1,5 +1,6 @@
 // Virtual History: oflayn kesh. Modellar (.glb) birinchi ochilganda keshga olinadi.
-const VERSION = 'vh-v7-menu';
+const VERSION = 'vh-v8-cache';
+const MEDIA = 'vh-media-1';   // doimiy kesh: modellar va video (sayt yangilanganda o'chmaydi)
 const VIDEO = 'video/registon.mp4';
 const FILES = [
  "./",
@@ -31,21 +32,17 @@ const FILES = [
  "manifest.json"
 ];
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES).then(() => { c.add(VIDEO).catch(() => {}); })).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== VERSION).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== VERSION && k !== MEDIA).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
 // Video: Range so'rovlarini keshdagi to'liq fayldan bo'lib beramiz (oflayn ishlashi uchun)
 async function videoResponse(req) {
   const url = new URL(req.url); url.search = '';
-  const cache = await caches.open(VERSION);
+  const cache = await caches.open(MEDIA);
   let full = await cache.match(url.href);
-  if (!full) {
-    // hali keshda yo'q: tarmoqdan oddiy o'ynatamiz, orqa fonda to'liq faylni keshga olamiz
-    fetch(url.href).then((r) => { if (r.ok && r.status === 200) cache.put(url.href, r); }).catch(() => {});
-    return fetch(req);
-  }
+  if (!full) return fetch(req);   // hali keshda yo'q: tarmoqdan o'ynatamiz (keshga model yuklangach olinadi)
   const range = req.headers.get('range');
   if (!range) return full;
   const buf = await full.arrayBuffer();
@@ -73,7 +70,17 @@ self.addEventListener('fetch', (e) => {
     return;
   }
   e.respondWith(caches.match(e.request, { ignoreSearch: true }).then((r) => r || fetch(e.request).then((res) => {
-    if (res.ok && /\.glb$/.test(new URL(e.request.url).pathname)) { const cp = res.clone(); caches.open(VERSION).then((c) => c.put(e.request, cp)); }
+    if (res.ok && /\.glb$/.test(new URL(e.request.url).pathname)) { const cp = res.clone(); caches.open(MEDIA).then((c) => c.put(e.request, cp)); }
     return res;
   })));
+});
+
+// sahifa model yuklanib bo'lgach so'raydi: model va videoni doimiy keshga olish (birinchi tashrifda ham)
+self.addEventListener('message', (e) => {
+  const list = e.data && e.data.cache;
+  if (!Array.isArray(list)) return;
+  e.waitUntil(caches.open(MEDIA).then((c) => Promise.all(list.map((u) => {
+    const url = new URL(u, self.registration.scope).href;
+    return c.match(url).then((r) => r || fetch(url).then((res) => { if (res.ok && res.status === 200) return c.put(url, res); }));
+  }))).catch(() => {}));
 });

@@ -1974,15 +1974,30 @@ function onModelError(err) {
   console.error(err);
   setLoadText("Model yuklanmadi. 'model.glb' fayli index.html bilan bir papkadami? Konsolni (F12 yoki Option+Cmd+J) tekshiring.");
 }
+let loadedModelUrl = MODEL_URL;
 loader.load(MODEL_URL, onModelLoaded, onModelProgress, (err) => {
-  if (MODEL_URL !== MODEL_FALLBACK) loader.load(MODEL_FALLBACK, onModelLoaded, onModelProgress, onModelError);
+  if (MODEL_URL !== MODEL_FALLBACK) { loadedModelUrl = MODEL_FALLBACK; loader.load(MODEL_FALLBACK, onModelLoaded, onModelProgress, onModelError); }
   else onModelError(err);
 });
 function setLoadText(t) { $('loadnote').textContent = t; progress.textContent = t; loadLine = t; panelDirty = true; }
 
 async function init() {
   const maxAniso = renderer.capabilities.getMaxAnisotropy();   // qiya yuzalar (yer, devor) tiniq ko'rinishi uchun
-  model.traverse((o) => { if (o.isMesh) { o.geometry.computeBoundsTree(); (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => { if (m.map) { m.map.anisotropy = maxAniso; m.map.needsUpdate = true; } patchBuildMaterial(m); }); } });
+  // diktor ovozini to'qnashuv xaritasi bilan parallel yuklaymiz
+  const narrP = TRAILER ? Promise.resolve(null) : loadNarration(NARR_ID);
+  const meshes = [];
+  model.traverse((o) => { if (o.isMesh) { meshes.push(o); (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => { if (m.map) { m.map.anisotropy = maxAniso; m.map.needsUpdate = true; } patchBuildMaterial(m); }); } });
+  // to'qnashuv xaritasi: avval maydon atrofidagi qismlar (dastlabki hisoblar uchun), qolgani orqa fonda bo'lib-bo'lib
+  //  (erkin yurish faqat sayohatdan keyin kerak, shuning uchun "tayyor"ni kutib turmaydi)
+  const nearPlaza = (o) => { o.geometry.computeBoundingBox(); const bb = o.geometry.boundingBox; return bb.max.x > -130 && bb.min.x < 170 && bb.max.z > -150 && bb.min.z < 140; };
+  meshes.sort((a, b) => Number(nearPlaza(b)) - Number(nearPlaza(a)));
+  const bvhNext = async (from) => {
+    for (let i = from; i < meshes.length; i++) {
+      if (!meshes[i].geometry.boundsTree) meshes[i].geometry.computeBoundsTree();
+      if (i % 2 === 1) await new Promise((r) => setTimeout(r, 0));
+    }
+    logEvent(`To'qnashuv xaritasi to'liq tayyor (${((performance.now() - T0) / 1000).toFixed(1)} s)`);
+  };
   plazaY = floorFrom(17, 26, bbox.max.y + 10, 200) ?? 0;
 
   for (const [t, tx, x, z, lift] of LABELS) {
@@ -1994,7 +2009,7 @@ async function init() {
   cr.userData.credit = true;
 
   if (!TRAILER) {
-    narr = await loadNarration(NARR_ID);
+    narr = await narrP;
     if (narr) { tracks[NARR_ID] = narr; logEvent(`Diktor ovozi topildi (${narr.duration.toFixed(0)} s)`); }
   }
   buildTour();
@@ -2008,6 +2023,9 @@ async function init() {
   W.yaw = a.yaw; W.pitch = a.pitch;
 
   modelReady = true;
+  setTimeout(() => bvhNext(0), 300);
+  // video keshga endi olinadi (model yuklanib bo'lgach, internet tezligini bo'lishmasin)
+  try { if (navigator.serviceWorker) navigator.serviceWorker.ready.then((reg) => reg.active && reg.active.postMessage({ cache: [loadedModelUrl || MODEL_URL, VIDEO_URL] })); } catch (e) { /* ixtiyoriy */ }
   loadLine = 'Model: Global Digital Heritage va GDH-Afrika · CC BY-NC · faqat sinov uchun';
   panelDirty = true;
   logEvent(`Tayyor: to'qnashuv xaritasi qurildi (${((performance.now() - T0) / 1000).toFixed(1)} s)`);
