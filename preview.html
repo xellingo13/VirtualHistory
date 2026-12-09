@@ -1866,10 +1866,9 @@ function enterApp() {
   fly = null;
   camera.fov = 60; camera.updateProjectionMatrix();
   mode = 'init';
-  if (inVR()) {                     // ochkida: avval sayohat, oxirida erkin yurish
-    vrState.shot = -1; vrState.fade = null; vrPanelKey = '';
-    setMode('tour');
-  } else setMode('walk');
+  // videodan keyin har doim sayohat boshlanadi (ochkida oxirida erkin yurishga o'tadi)
+  if (inVR()) { vrState.shot = -1; vrState.fade = null; vrPanelKey = ''; }
+  setMode('tour');
 }
 $('bMenu').onclick = () => {
   stage = 'menu';
