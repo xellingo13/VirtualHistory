@@ -132,6 +132,14 @@
   // oflayn ishlash uchun (faqat HTTPS yoki localhost'da)
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
     addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+// Yangi versiya chiqqanda: eski kesh o'rniga yangisi ishga tushsa, sahifani bir marta avtomatik yangilaymiz
+if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (reloaded || performance.now() > 20000) return;   // VR ichida bo'lsa (kech) — yangilamaymiz
+    reloaded = true; location.reload();
+  });
+}
   }
 </script>
 </head>

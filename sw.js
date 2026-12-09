@@ -1,5 +1,5 @@
 // Virtual History: oflayn kesh. Modellar (.glb) birinchi ochilganda keshga olinadi.
-const VERSION = 'vh-v4-asl';
+const VERSION = 'vh-v5-net';
 const VIDEO = 'video/registon.mp4';
 const FILES = [
  "./",
@@ -56,6 +56,15 @@ self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
   if (/\/video\/[^/]+\.mp4$/.test(new URL(e.request.url).pathname)) { e.respondWith(videoResponse(e.request)); return; }
   if (e.request.headers.has('range')) return;   // audio bo'laklari to'g'ridan-to'g'ri
+  // Sahifaning o'zi (index.html, sw, manifest): avval internetdan (yangi versiya darrov ko'rinsin), internet bo'lmasa keshdan
+  const path = new URL(e.request.url).pathname;
+  if (e.request.mode === 'navigate' || /\/(index\.html|manifest\.json)?$/.test(path)) {
+    e.respondWith(fetch(e.request, { cache: 'no-store' }).then((res) => {
+      if (res.ok) { const cp = res.clone(); caches.open(VERSION).then((c) => c.put(e.request, cp)); }
+      return res;
+    }).catch(() => caches.match(e.request, { ignoreSearch: true }).then((r) => r || caches.match('./index.html'))));
+    return;
+  }
   e.respondWith(caches.match(e.request, { ignoreSearch: true }).then((r) => r || fetch(e.request).then((res) => {
     if (res.ok && /\.glb$/.test(new URL(e.request.url).pathname)) { const cp = res.clone(); caches.open(VERSION).then((c) => c.put(e.request, cp)); }
     return res;
