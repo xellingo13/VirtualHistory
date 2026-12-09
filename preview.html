@@ -1446,7 +1446,7 @@ const pTex = new THREE.CanvasTexture(pCanvas);
 pTex.colorSpace = THREE.SRGBColorSpace;
 pTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
 // Panel egilgan monitor kabi: chetlari foydalanuvchi tomon ozgina bukilgan (silindr yoyi)
-const CURVE_R = 3.4;
+const CURVE_R = 7.0;   // kattaroq = kamroq egilgan
 function curvedPlane(w, h, segs) {
   const geo = new THREE.PlaneGeometry(w, h, segs, 1);
   const pos = geo.attributes.position;
