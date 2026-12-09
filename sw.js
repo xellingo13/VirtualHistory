@@ -1,5 +1,5 @@
 // Virtual History: oflayn kesh. Modellar (.glb) birinchi ochilganda keshga olinadi.
-const VERSION = 'vh-v5-net';
+const VERSION = 'vh-v6-4k';
 const VIDEO = 'video/registon.mp4';
 const FILES = [
  "./",
@@ -18,6 +18,13 @@ const FILES = [
  "lib/three/addons/controls/OrbitControls.js",
  "lib/three/addons/libs/meshopt_decoder.module.js",
  "lib/three/addons/loaders/GLTFLoader.js",
+ "lib/three/addons/loaders/KTX2Loader.js",
+ "lib/three/addons/utils/WorkerPool.js",
+ "lib/three/addons/libs/ktx-parse.module.js",
+ "lib/three/addons/libs/zstddec.module.js",
+ "lib/three/addons/math/ColorSpaces.js",
+ "lib/three/addons/libs/basis/basis_transcoder.js",
+ "lib/three/addons/libs/basis/basis_transcoder.wasm",
  "lib/three/addons/utils/BufferGeometryUtils.js",
  "lib/three/addons/webxr/VRButton.js",
  "lib/three/three.module.js",

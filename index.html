@@ -198,6 +198,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { VRButton } from 'three/addons/webxr/VRButton.js';
 import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast } from 'three-mesh-bvh';
 
@@ -214,11 +215,11 @@ THREE.Mesh.prototype.raycast = acceleratedRaycast;
 const FILM = /(^|[?&#])film($|[&=])/.test(location.search + location.hash);
 const IS_HEADSET = /OculusBrowser|Quest|Pico|Wolvic/i.test(navigator.userAgent);
 // Quest to'plami: odatda yengil model; ?sifat=yuqori bilan o'rtacha (aniqroq) model
-// Model sifati: standart = asl model (soddalashtirilmagan, teshiksiz, 2048px teksturalar).
-// Ochki sekin ishlasa: ?sifat=orta (50%) yoki ?sifat=yengil (20%)
-const SIFAT = (location.search.match(/[?&]sifat=(asl|orta|yengil|yuqori)/) || [])[1] || 'asl';
-const MODEL_URL = SIFAT === 'yengil' ? 'model_yengil.glb' : (SIFAT === 'orta' || SIFAT === 'yuqori') ? 'model_orta.glb' : 'model_asl.glb';
-const MODEL_FALLBACK = MODEL_URL === 'model_asl.glb' ? 'model_orta.glb' : 'model_yengil.glb';
+// Model sifati: standart = 4k (asl geometriya + Sketchfab 8K teksturalardan 4096px, KTX2).
+// Zaxira: ?sifat=asl (2048px jpg), ?sifat=orta (50% geometriya), ?sifat=yengil (20%)
+const SIFAT = (location.search.match(/[?&]sifat=(4k|asl|orta|yengil|yuqori)/) || [])[1] || '4k';
+const MODEL_URL = { '4k': 'model_4k.glb', asl: 'model_asl.glb', orta: 'model_orta.glb', yuqori: 'model_orta.glb', yengil: 'model_yengil.glb' }[SIFAT];
+const MODEL_FALLBACK = MODEL_URL === 'model_4k.glb' ? 'model_asl.glb' : MODEL_URL === 'model_asl.glb' ? 'model_orta.glb' : 'model_yengil.glb';
 const EYE = 1.7;            // ko'z balandligi, metr
 const WALK_SPEED = 4.5;     // m/s
 const RUN_SPEED = 14;       // m/s (Shift)
@@ -1784,6 +1785,8 @@ Promise.all([TF(64), BF(30, 400), BF(30, 500), BF(30, 600), BF(30, 700)].map((f)
 // =====================================================================
 const loader = new GLTFLoader();
 loader.setMeshoptDecoder(MeshoptDecoder);
+// 4K teksturalar KTX2 (GPU siqilgan) formatda: ochki xotirasiga sig'adi
+loader.setKTX2Loader(new KTX2Loader().setTranscoderPath('lib/three/addons/libs/basis/').detectSupport(renderer));
 function onModelLoaded(gltf) {
   logEvent(`Model yuklandi (${((performance.now() - T0) / 1000).toFixed(1)} s)`);
   model = gltf.scene;
