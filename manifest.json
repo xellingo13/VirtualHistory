@@ -5,7 +5,6 @@
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
-  "orientation": "landscape",
   "background_color": "#0b1220",
   "theme_color": "#0b1220",
   "lang": "uz",
@@ -27,5 +26,10 @@
       "purpose": "maskable"
     }
   ],
-  "ovr_package_name": "uz.virtualhistory.registon"
+  "ovr_package_name": "uz.virtualhistory.registon",
+  "id": "./",
+  "categories": [
+    "education",
+    "travel"
+  ]
 }

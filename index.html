@@ -331,6 +331,25 @@ document.body.appendChild(renderer.domElement);
 const vrBtn = VRButton.createButton(renderer);
 vrBtn.id = 'vrbtn';
 document.body.appendChild(vrBtn);
+// Ochki: VR ichida kontroller bosishi brauzer uchun "foydalanuvchi bosishi" hisoblanmasligi mumkin.
+// Shuning uchun ENTER VR bosilganda ovoz tizimi va videoni oldindan "ochib" qo'yamiz.
+let mediaUnlocked = false;
+function unlockMedia() {
+  if (mediaUnlocked) return;
+  mediaUnlocked = true;
+  try {
+    NA.ctx = NA.ctx || new (window.AudioContext || window.webkitAudioContext)();
+    if (NA.ctx.state !== 'running') NA.ctx.resume().catch(() => {});
+  } catch (e) { /* audio yo'q */ }
+  try {
+    const v = document.getElementById('vidEl');
+    if (!v.src) { v.preload = 'auto'; v.src = VIDEO_URL; }
+    v.muted = true;
+    const pr = v.play();
+    if (pr) pr.then(() => { v.pause(); v.currentTime = 0; v.muted = false; }).catch(() => { v.muted = false; });
+  } catch (e) { /* video yo'q */ }
+}
+vrBtn.addEventListener('click', unlockMedia, { capture: true });
 document.body.classList.add('menu');
 const cv = renderer.domElement;
 
@@ -564,6 +583,8 @@ const narrRunning = () => NA.src && NA.ctx.state === 'running';
 const narrTime = () => NA.ctx.currentTime - NA.startAt;
 // birinchi bosishda ovoz qurilmasini yoqib qo'yamiz (brauzer talabi)
 addEventListener('pointerdown', () => { if (NA.ctx && NA.ctx.state !== 'running') NA.ctx.resume().catch(() => {}); });
+// test uchun: ?debug=1 bo'lsa holatni tashqaridan ko'rish mumkin
+if (/[?&]debug=1/.test(location.search)) window.__vh = { get stage() { return stage; }, get videoState() { return videoState; }, get mode() { return mode; }, startVideo: () => startVideo(), skip: () => whiteTransition(), vid: () => document.getElementById('vidEl') };
 const NARR_ID = FILM ? 'film' : 'sayohat';   // film rejimida: audio/film.mp3 (bo'lsa)
 
 function loadAudio(id) {
@@ -1287,7 +1308,11 @@ const vrCtrls = [];
 for (let i = 0; i < 2; i++) {
   const c = renderer.xr.getController(i);
   vrCtrls.push(c);
-  c.addEventListener('selectstart', () => { if (stage !== 'app') vrMenuSelect(c); else if (mode !== 'tour') teleportFrom(c); });
+  c.addEventListener('selectstart', () => {
+    if (NA.ctx && NA.ctx.state !== 'running') NA.ctx.resume().catch(() => {});
+    if (vidNeedsUnmute && !vidEl.paused) { vidEl.muted = false; vidNeedsUnmute = false; }
+    if (stage !== 'app') vrMenuSelect(c); else if (mode !== 'tour') teleportFrom(c);
+  });
   c.addEventListener('squeezestart', () => { if (stage === 'app' && mode === 'tour') jumpLeg(1); });   // yon tugma: keyingi bo'lim
   c.add(new THREE.Line(
     new THREE.BufferGeometry().setFromPoints([V(0, 0, 0), V(0, 0, -5)]),
@@ -1675,6 +1700,8 @@ function fadeUpdate(dt) {
   } else { fadeMat.opacity = 0; fadeBall.visible = false; fadeT = null; }
 }
 
+let vidNeedsUnmute = false;
+addEventListener('pointerdown', () => { if (vidNeedsUnmute && !vidEl.paused) { vidEl.muted = false; vidNeedsUnmute = false; } });
 function stopVideo() { vidEl.pause(); vidEl.removeAttribute('src'); vidEl.load(); vidMesh.visible = false; videoState = 'none'; }
 function startVideo() {
   logEvent('Registon tanlandi: video oynasi ochildi');
@@ -1686,7 +1713,12 @@ function startVideo() {
     if (stage !== 'video') return;
     logEvent('Video fayli topildi, ijro etilmoqda');
     videoState = 'playing'; vidMesh.visible = true; panelDirty = true;
-    vidEl.play().catch(() => {});
+    vidEl.muted = false;
+    vidEl.play().catch(() => {
+      // ovozli ijroga ruxsat berilmadi: ovozsiz boshlaymiz, keyingi bosishda ovoz yoqiladi
+      vidEl.muted = true; vidNeedsUnmute = true;
+      vidEl.play().catch(() => { logEvent("Video ijro etilmadi"); });
+    });
   };
   vidEl.onerror = () => { if (stage !== 'video') return; logEvent("Video fayli yo'q: joy ushlagich ko'rsatildi"); videoState = 'none'; vidMesh.visible = false; panelDirty = true; };
   vidEl.onended = () => { logEvent('Video tugadi'); whiteTransition(); };
