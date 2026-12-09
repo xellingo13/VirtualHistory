@@ -1007,15 +1007,18 @@ const BUILD_SEQ = [
   { zi: 2, t0: 14.5, year: '1619', name: 'Sher-Dor madrasasi' },
   { zi: 0, t0: 20.0, year: '1646', name: 'Tilya-Kori madrasasi' },
 ];
-let BUILD_DUR = 5, BUILD_TOP = 55, BUILD_END = 27.5;
+let BUILD_DUR = 5, BUILD_TOP = 58, BUILD_END = 29.5;
+// uchala madrasa chiqib bo'lgach (20 + 5 = 25 s) qolgan hamma narsa 4 soniyada pastdan chiqadi
+let OTHERS_T0 = 25.0, OTHERS_DUR = 4.0;
 if (FILM) {   // filmda: Ulug'bek XV asr bo'limida, Sher-Dor va Tilya-Kori XVII asr bo'limida o'sib chiqadi
   BUILD_SEQ[0].t0 = 17.5; BUILD_SEQ[1].t0 = 44.0; BUILD_SEQ[2].t0 = 47.0;
-  BUILD_DUR = 4.5; BUILD_END = 53;
+  BUILD_DUR = 4.5; BUILD_END = 53; OTHERS_T0 = -1;   // filmda: atrof doim ko'rinadi
 }
 const BU = {
   uReveal: { value: [1e4, 1e4, 1e4] },
   uZone: { value: ZONES.map(([, x0, x1, z0, z1]) => new THREE.Vector4(x0, x1, z0, z1)) },
   uBase: { value: 0 },
+  uOther: { value: 1e4 },
   uSpotC: { value: [new THREE.Vector3(), new THREE.Vector3()] },
   uSpotH: { value: [new THREE.Vector3(0.001, 0.001, 0.001), new THREE.Vector3(0.001, 0.001, 0.001)] },
   uSpotAmt: { value: 0 },
@@ -1030,19 +1033,26 @@ function patchBuildMaterial(m) {
     Object.assign(sh.uniforms, BU);
     sh.vertexShader = 'varying vec3 vBuildW;\n' + sh.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\n  vBuildW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-    sh.fragmentShader = 'varying vec3 vBuildW;\nuniform float uReveal[3];\nuniform vec4 uZone[3];\nuniform float uBase;\nuniform vec3 uSpotC[2];\nuniform vec3 uSpotH[2];\nuniform float uSpotAmt;\nuniform float uNight;\nuniform float uGold;\nuniform float uTime;\n' +
+    sh.fragmentShader = 'varying vec3 vBuildW;\nuniform float uReveal[3];\nuniform vec4 uZone[3];\nuniform float uBase;\nuniform float uOther;\nuniform vec3 uSpotC[2];\nuniform vec3 uSpotH[2];\nuniform float uSpotAmt;\nuniform float uNight;\nuniform float uGold;\nuniform float uTime;\n' +
       sh.fragmentShader
         .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-  float buildEdge = 0.0;
+  float buildEdge = 0.0, dustEdge = 0.0;
+  bool inZ = false;
   for (int i = 0; i < 3; i++) {
     vec4 z = uZone[i];
-    if (vBuildW.x > z.x && vBuildW.x < z.y && vBuildW.z > z.z && vBuildW.z < z.w && vBuildW.y > uBase) {
+    if (vBuildW.x > z.x && vBuildW.x < z.y && vBuildW.z > z.z && vBuildW.z < z.w) {
+      inZ = true;
       if (vBuildW.y > uReveal[i]) discard;
       buildEdge = max(buildEdge, 1.0 - clamp((uReveal[i] - vBuildW.y) / 0.9, 0.0, 1.0));
     }
+  }
+  if (!inZ && uOther < 9000.0) {          // madrasalardan tashqari hamma narsa: pastdan yuqoriga paydo bo'ladi
+    if (vBuildW.y > uOther) discard;
+    dustEdge = 1.0 - clamp((uOther - vBuildW.y) / 2.5, 0.0, 1.0);
   }`)
         .replace('#include <dithering_fragment>', `#include <dithering_fragment>
   gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(1.0, 0.85, 0.5) * 1.5, buildEdge);
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.86, 0.76, 0.58), dustEdge * 0.75);
   if (uGold > 0.001) {          // Tilya-Kori: oltin jilo
     vec4 tz = uZone[0];
     if (vBuildW.x > tz.x && vBuildW.x < tz.y && vBuildW.z > tz.z && vBuildW.z < tz.w && vBuildW.y > uBase) {
@@ -1063,7 +1073,7 @@ function patchBuildMaterial(m) {
   }
   gl_FragColor.rgb *= mix(vec3(1.0), vec3(0.30, 0.36, 0.62), uNight);`);
   };
-  m.customProgramCacheKey = () => 'build-v2';
+  m.customProgramCacheKey = () => 'build-v3';
   m.needsUpdate = true;
 }
 let buildLabelShown = '';
@@ -1073,9 +1083,10 @@ function buildUpdate() {
   let label = '';
   BUILD_SEQ.forEach((b) => {
     const u = clamp((tourT - b.t0) / BUILD_DUR, 0, 1);
-    BU.uReveal.value[b.zi] = active ? plazaY + 1.0 + ease(u) * BUILD_TOP : 1e4;
+    BU.uReveal.value[b.zi] = active ? plazaY - 3.0 + ease(u) * (BUILD_TOP + 4) : 1e4;
     if (active && !FILM && tourT >= b.t0 - 0.3 && tourT < b.t0 + BUILD_DUR + 0.6) label = b.year + '|' + b.name;
   });
+  BU.uOther.value = (active && OTHERS_T0 >= 0) ? plazaY - 3.0 + ease(clamp((tourT - OTHERS_T0) / OTHERS_DUR, 0, 1)) * 75 : 1e4;
   if (!label && mode === 'tour' && !TRAILER) for (const c of CARDS) if (tourT >= c[0] && tourT < c[1]) label = c[2] + '|' + c[3];
   if (label !== buildLabelShown) {
     buildLabelShown = label;
@@ -1135,13 +1146,66 @@ scene.add(sparks);
 const frameMat = new THREE.LineBasicMaterial({ color: 0xf6d27a, transparent: true, opacity: 0, depthTest: false, fog: false });
 const frames = [0, 1].map(() => { const f = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)), frameMat); f.visible = false; f.renderOrder = 50; scene.add(f); return f; });
 
-// qurilish paytida bo'sh qolgan joylar ostidagi qum rangli yer
-const sandGround = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1400), new THREE.MeshBasicMaterial({ color: 0xc9b48c, fog: false }));
-sandGround.rotation.x = -Math.PI / 2; sandGround.visible = false;
+// qurilish paytida: cho'l va qum barxanlari (markazda tekis maydon, atrofda barxanlar)
+const DUNE_C = { x: 19, z: 20 };
+const sandGround = (() => {
+  const geo = new THREE.PlaneGeometry(1800, 1800, 220, 220);
+  geo.rotateX(-Math.PI / 2);
+  const pos = geo.attributes.position, col = new Float32Array(pos.count * 3);
+  const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const cA = new THREE.Color(0xc9a46a), cB = new THREE.Color(0xe8cf9a), cS = new THREE.Color(0xa8844e);
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i) + DUNE_C.x, z = pos.getZ(i) + DUNE_C.z;
+    const r = Math.hypot(x - DUNE_C.x, z - DUNE_C.z);
+    const ridge = Math.pow(Math.abs(Math.sin(x * 0.016 + Math.sin(z * 0.0065) * 1.9)), 1.6);
+    let h = 11 * ridge + 5 * Math.sin(z * 0.012 + x * 0.004) + 3.2 * Math.sin((x + z) * 0.027) + 1.6 * Math.sin(x * 0.051 - z * 0.033);
+    h = (h + 6) * sm(165, 290, r) + 0.6 * sm(120, 170, r);
+    pos.setY(i, h);
+    const c = cA.clone().lerp(cB, Math.min(1, Math.max(0, h / 22 + ridge * 0.25))).lerp(cS, 0.25 * (1 - ridge) * sm(165, 290, r));
+    col.set([c.r, c.g, c.b], i * 3);
+  }
+  for (let i = 0; i < pos.count; i++) pos.setX(i, pos.getX(i) + DUNE_C.x), pos.setZ(i, pos.getZ(i) + DUNE_C.z);
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  geo.computeVertexNormals();
+  // mayda qum to'lqinchalari (tekstura)
+  const cvs = document.createElement('canvas'); cvs.width = cvs.height = 256; const g2 = cvs.getContext('2d');
+  g2.fillStyle = '#d8d8d8'; g2.fillRect(0, 0, 256, 256);
+  for (let y = 0; y < 256; y += 2) { const w = Math.sin(y * 0.35) * 0.5 + 0.5; g2.fillStyle = `rgba(${w > 0.5 ? 255 : 150},${w > 0.5 ? 255 : 150},${w > 0.5 ? 255 : 150},0.18)`; g2.fillRect(0, y + Math.sin(y) * 2, 256, 2); }
+  const rip = new THREE.CanvasTexture(cvs); rip.wrapS = rip.wrapT = THREE.RepeatWrapping; rip.repeat.set(260, 260); rip.colorSpace = THREE.SRGBColorSpace;
+  const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, map: rip }));
+  m.visible = false;
+  return m;
+})();
 scene.add(sandGround);
+const duneSun = new THREE.DirectionalLight(0xfff1d6, 1.6); duneSun.position.set(-300, 260, 180); scene.add(duneSun);
+// chang/tutun to'lqini: qolgan narsalar pastdan chiqayotganda yer bo'ylab ko'tariladi
+const dustMats = [1, 2, 3, 4].map((k) => new THREE.SpriteMaterial({ map: cloudTexture(k + 20), transparent: true, opacity: 0, depthWrite: false, color: 0xd9c59e }));
+const dust = new THREE.Group(); dust.visible = false;
+{
+  const rnd = (i) => { const x = Math.sin(i * 57.3 + 9.1) * 43758.5453; return x - Math.floor(x); };
+  for (let i = 0; i < 80; i++) {
+    const sp = new THREE.Sprite(dustMats[i % 4]);
+    const a = rnd(i) * Math.PI * 2, r = 25 + rnd(i + 99) * 170, sc = 16 + rnd(i + 199) * 30;
+    sp.userData = { x: DUNE_C.x + Math.cos(a) * r, z: DUNE_C.z + Math.sin(a) * r, sc, v: 0.6 + rnd(i + 299) * 1.2 };
+    sp.scale.set(sc, sc * 0.55, 1);
+    dust.add(sp);
+  }
+}
+scene.add(dust);
 function fxUpdate(time) {
   sandGround.visible = mode === 'tour' && !TRAILER && tourT < BUILD_END;
-  sandGround.position.y = plazaY - 0.35;
+  // barxanlar: qolgan narsalar chiqayotganda yerga cho'kadi
+  const sink = OTHERS_T0 >= 0 ? clamp((tourT - OTHERS_T0) / OTHERS_DUR, 0, 1) : 0;
+  sandGround.position.y = plazaY + 0.15 - sink * sink * 14;
+  duneSun.visible = sandGround.visible;
+  // chang to'lqini: 24.6 s dan ko'tariladi, ~31 s da tarqaladi
+  const dt0 = OTHERS_T0 - 0.4, denv = (mode === 'tour' && !TRAILER && OTHERS_T0 >= 0) ? Math.min(clamp((tourT - dt0) / 1.4, 0, 1), 1 - clamp((tourT - (OTHERS_T0 + 3.5)) / 2.5, 0, 1)) : 0;
+  dust.visible = denv > 0.001;
+  if (dust.visible) {
+    dustMats.forEach((m) => { m.opacity = denv * 0.6; });
+    const el = Math.max(0, tourT - dt0);
+    dust.children.forEach((sp) => { const u = sp.userData; sp.position.set(u.x, plazaY + u.sc * 0.18 + el * u.v, u.z); const k = 1 + el * 0.12; sp.scale.set(u.sc * k, u.sc * 0.55 * k, 1); });
+  }
   if (FILM) {   // boshida qora pardadan chiqish, oxirida qorayish
     const blk = mode === 'tour' ? Math.max(1 - clamp((tourT - 1.5) / 3, 0, 1), clamp((tourT - 94.5) / 2, 0, 1)) : 1;
     $('filmBlack').style.opacity = blk.toFixed(3);
