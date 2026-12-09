@@ -1,5 +1,5 @@
 // Virtual History: oflayn kesh. Modellar (.glb) birinchi ochilganda keshga olinadi.
-const VERSION = 'vh-v3-fix';
+const VERSION = 'vh-v4-asl';
 const VIDEO = 'video/registon.mp4';
 const FILES = [
  "./",

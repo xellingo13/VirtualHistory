@@ -206,9 +206,11 @@ THREE.Mesh.prototype.raycast = acceleratedRaycast;
 const FILM = /(^|[?&#])film($|[&=])/.test(location.search + location.hash);
 const IS_HEADSET = /OculusBrowser|Quest|Pico|Wolvic/i.test(navigator.userAgent);
 // Quest to'plami: odatda yengil model; ?sifat=yuqori bilan o'rtacha (aniqroq) model
-const HQ = /[?&]sifat=yuqori/.test(location.search);
-const MODEL_URL = HQ ? 'model_orta.glb' : 'model_yengil.glb';   // ochkida yengil model (tez ishlashi uchun)
-const MODEL_FALLBACK = HQ ? 'model_yengil.glb' : 'model_orta.glb';
+// Model sifati: standart = asl model (soddalashtirilmagan, teshiksiz, 2048px teksturalar).
+// Ochki sekin ishlasa: ?sifat=orta (50%) yoki ?sifat=yengil (20%)
+const SIFAT = (location.search.match(/[?&]sifat=(asl|orta|yengil|yuqori)/) || [])[1] || 'asl';
+const MODEL_URL = SIFAT === 'yengil' ? 'model_yengil.glb' : (SIFAT === 'orta' || SIFAT === 'yuqori') ? 'model_orta.glb' : 'model_asl.glb';
+const MODEL_FALLBACK = MODEL_URL === 'model_asl.glb' ? 'model_orta.glb' : 'model_yengil.glb';
 const EYE = 1.7;            // ko'z balandligi, metr
 const WALK_SPEED = 4.5;     // m/s
 const RUN_SPEED = 14;       // m/s (Shift)
@@ -326,7 +328,7 @@ const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.xr.enabled = true;
-renderer.xr.setFoveation(1);   // ochkida chetlarni kamroq chizadi (tezroq)
+renderer.xr.setFoveation(0.35);   // chetlarni biroz soddaroq chizadi (1 = juda xira, 0 = to'liq sifat)
 document.body.appendChild(renderer.domElement);
 const vrBtn = VRButton.createButton(renderer);
 vrBtn.id = 'vrbtn';
@@ -1799,7 +1801,8 @@ loader.load(MODEL_URL, onModelLoaded, onModelProgress, (err) => {
 function setLoadText(t) { $('loadnote').textContent = t; progress.textContent = t; loadLine = t; panelDirty = true; }
 
 async function init() {
-  model.traverse((o) => { if (o.isMesh) { o.geometry.computeBoundsTree(); (Array.isArray(o.material) ? o.material : [o.material]).forEach(patchBuildMaterial); } });
+  const maxAniso = renderer.capabilities.getMaxAnisotropy();   // qiya yuzalar (yer, devor) tiniq ko'rinishi uchun
+  model.traverse((o) => { if (o.isMesh) { o.geometry.computeBoundsTree(); (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => { if (m.map) { m.map.anisotropy = maxAniso; m.map.needsUpdate = true; } patchBuildMaterial(m); }); } });
   plazaY = floorFrom(17, 26, bbox.max.y + 10, 200) ?? 0;
 
   for (const [t, tx, x, z, lift] of LABELS) {
