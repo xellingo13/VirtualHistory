@@ -1,5 +1,6 @@
 // Virtual History: oflayn kesh. Modellar (.glb) birinchi ochilganda keshga olinadi.
-const VERSION = 'vh-b23d4df0';
+const VERSION = 'vh-v2-video';
+const VIDEO = 'video/registon.mp4';
 const FILES = [
  "./",
  "audio/sayohat.mp3",
@@ -23,13 +24,38 @@ const FILES = [
  "manifest.json"
 ];
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES).then(() => { c.add(VIDEO).catch(() => {}); })).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== VERSION).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
+// Video: Range so'rovlarini keshdagi to'liq fayldan bo'lib beramiz (oflayn ishlashi uchun)
+async function videoResponse(req) {
+  const url = new URL(req.url); url.search = '';
+  const cache = await caches.open(VERSION);
+  let full = await cache.match(url.href);
+  if (!full) {
+    // hali keshda yo'q: tarmoqdan oddiy o'ynatamiz, orqa fonda to'liq faylni keshga olamiz
+    fetch(url.href).then((r) => { if (r.ok && r.status === 200) cache.put(url.href, r); }).catch(() => {});
+    return fetch(req);
+  }
+  const range = req.headers.get('range');
+  if (!range) return full;
+  const buf = await full.arrayBuffer();
+  const m = /bytes=(\d*)-(\d*)/.exec(range) || [];
+  const size = buf.byteLength;
+  let start = m[1] ? parseInt(m[1], 10) : 0;
+  let end = m[2] ? parseInt(m[2], 10) : size - 1;
+  if (!m[1] && m[2]) { start = Math.max(0, size - parseInt(m[2], 10)); end = size - 1; }
+  end = Math.min(end, size - 1);
+  return new Response(buf.slice(start, end + 1), { status: 206, headers: {
+    'Content-Type': 'video/mp4', 'Content-Range': `bytes ${start}-${end}/${size}`,
+    'Content-Length': String(end - start + 1), 'Accept-Ranges': 'bytes' } });
+}
 self.addEventListener('fetch', (e) => {
-  if (e.request.method !== 'GET' || e.request.headers.has('range')) return;   // video/audio bo'laklari to'g'ridan-to'g'ri
+  if (e.request.method !== 'GET') return;
+  if (/\/video\/[^/]+\.mp4$/.test(new URL(e.request.url).pathname)) { e.respondWith(videoResponse(e.request)); return; }
+  if (e.request.headers.has('range')) return;   // audio bo'laklari to'g'ridan-to'g'ri
   e.respondWith(caches.match(e.request, { ignoreSearch: true }).then((r) => r || fetch(e.request).then((res) => {
     if (res.ok && /\.glb$/.test(new URL(e.request.url).pathname)) { const cp = res.clone(); caches.open(VERSION).then((c) => c.put(e.request, cp)); }
     return res;
