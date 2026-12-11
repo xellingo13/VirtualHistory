@@ -237,14 +237,14 @@ const SPOTS = [
   { name: 'Maydon',       p: [17, 40],  look: [17, 8, 20] },
   { name: "Ulug'bek",     p: [-6, 26],  look: [-27, 14, 26] },
   { name: 'Sher-Dor',     p: [40, 26],  look: [60, 14, 26] },
-  { name: 'Tilya-Kori',   p: [18, -12], look: [18, 14, -36] },
+  { name: 'Tillakori',   p: [18, -12], look: [18, 14, -36] },
 ];
 
 // 3D yozuvlar (faqat erkin yurishda ko'rinadi): [sarlavha, matn, x, z, balandlik(yerdan)]
 const LABELS = [
   ["Ulug'bek madrasasi", '1417-1420 y. taxminan', -12, 26, 6],
   ['Sher-Dor madrasasi', '1619-1636 y.',          46, 26, 6],
-  ['Tilya-Kori madrasasi', '1646-1660 y.',        18, -22, 6],
+  ['Tillakori madrasasi', '1646-1660 y.',        18, -22, 6],
 ];
 
 // Ovozli diktor: audio/01.mp3 ... 08.mp3 (mp3, m4a yoki wav). Fayl bo'lmasa, videorolik ovozsiz ishlayveradi.
@@ -271,7 +271,7 @@ const MENU = {
     { name: "Qoraqalpog'iston Respublikasi", off: true },
   ] },
   places: { crumb: 'Samarqand', title: 'Samarqand', sub: 'Tarixiy joyni tanlang', items: [
-    { name: 'Registon', note: "Ulug'bek, Sher-Dor, Tilya-Kori", action: 'video' },
+    { name: 'Registon', note: "Ulug'bek, Sher-Dor, Tillakori", action: 'video' },
     { name: "Go'ri Amir", off: true }, { name: 'Bibi-Xonim masjidi', off: true },
     { name: 'Shohi Zinda', off: true }, { name: "Ulug'bek rasadxonasi", off: true },
     { name: 'Afrosiyob', off: true },
@@ -301,8 +301,8 @@ const INFO = {
       ['Nomi', "«Sher-Dor» — «sherli». Peshtoqdagi sher (yo'lbars) tasvirli mozaika shu nomni bergan"],
       ['Bezak', "Zich, ko'p rangli koshin va o'simlik naqshlari"],
     ] },
-  tilyakori: { name: 'Tilya-Kori madrasasi', years: '1646–1660',
-    lead: "«Tilya-Kori» — «oltin bilan bezatilgan». Registondagi uch madrasaning eng yoshi.",
+  tilyakori: { name: 'Tillakori madrasasi', years: '1646–1660',
+    lead: "«Tillakori» — «oltin bilan bezatilgan». Registondagi uch madrasaning eng yoshi.",
     facts: [
       ['Qurilgan', '1646–1660-yillar'],
       ['Joylashuvi', "Maydonning shimoliy tomonida"],
@@ -625,11 +625,11 @@ const SECTIONS = [
   { t: 0, title: 'Registon maydoni' },
   { t: 28.9, title: "Ulug'bek madrasasi" },
   { t: 67.7, title: 'Sher-Dor madrasasi' },
-  { t: 105.5, title: 'Tilya-Kori madrasasi' },
+  { t: 105.5, title: 'Tillakori madrasasi' },
   { t: 141.1, title: 'Registon' },
 ];
 // gapma-gap subtitrlar: [boshlanish, tugash, bo'lim, matn] (diktor pauzalaridan hisoblangan)
-const SUBS = [[0.15, 3.04, 0, "Virtual History loyihasiga xush kelibsiz!"], [3.04, 7.99, 0, "Siz hozir qadimiy Samarqandning qoq markazida — Registon maydonida turibsiz."], [7.99, 11.58, 0, "«Registon» so'zi «qumli joy» degan ma'noni bildiradi."], [11.58, 20.37, 0, "Asrlar davomida bu yer shaharning bosh maydoni bo'lgan: bu yerda xalq yig'ilgan, hukmdorlarning farmonlari o'qilgan, savdo-sotiq qilingan."], [20.37, 24.42, 0, "Bugun maydonni uch tomondan uchta ulug'vor madrasa o'rab turadi."], [24.42, 27.96, 0, "Keling, ular qanday paydo bo'lganini birga ko'ramiz."], [28.92, 33.21, 1, "Maydonning g'arb tomonida turgan bu bino — Ulug'bek madrasasi."], [33.21, 44.37, 1, "Uni XV asr boshida, 1417–1420-yillar oralig'ida, Amir Temurning nevarasi, buyuk astronom Mirzo Ulug'bek qurdirgan."], [44.37, 46.88, 1, "Bu Registondagi eng qadimiy bino."], [46.88, 56.12, 1, "Madrasa o'z davrining eng yirik ilm markazlaridan biri bo'lgan: bu yerda diniy fanlar bilan birga matematika va astronomiya ham o'qitilgan."], [56.12, 61.41, 1, "Qozizoda Rumiy kabi mashhur olimlarning nomi Ulug'bek ilmiy maktabi bilan bog'liq."], [61.41, 66.81, 1, "Hatto rasadxona qurilgunga qadar osmon kuzatuvlari ham shu binoda olib borilgan."], [67.71, 71.8, 2, "Endi ro'parangizdagi binoga qarang — bu Sher-Dor madrasasi."], [71.8, 82.68, 2, "U Ulug'bek madrasasidan ikki yuz yil keyin, 1619–1636-yillarda, Samarqand hokimi Yalangto'sh Bahodir buyrug'i bilan qurilgan."], [82.68, 89.73, 2, "Madrasa Ulug'bek madrasasining aynan qarshisida, uning ko'zgudagi aksidek qilib bunyod etilgan."], [89.73, 94.31, 2, "Me'mori — Abdujabbor, bezaklarini esa usta Muhammad Abbos yaratgan."], [94.31, 99.67, 2, "Peshtoqqa diqqat qiling: quyosh fonida ohularni quvayotgan sherlar tasvirlangan."], [99.67, 104.79, 2, "Shuning uchun xalq bu binoni «Sher-Dor», ya'ni «sherlar maskani» deb atagan."], [105.54, 109.72, 3, "Va nihoyat, maydonning shimol tomonida — Tilya-Kori madrasasi."], [109.72, 117.98, 3, "U 1646–1660-yillarda, yana o'sha Yalangto'sh Bahodir buyrug'i bilan qurilgan."], [117.98, 120.66, 3, "Biroq hokim binoning bitganini ko'ra olmagan."], [120.66, 123.64, 3, "Bu Registondagi eng yosh madrasa."], [123.64, 129.45, 3, "U nafaqat o'quv maskani, balki uzoq vaqt Samarqandning bosh masjidlaridan biri bo'lgan."], [129.45, 132.65, 3, "«Tilya-Kori» — «oltin bilan bezatilgan» degani."], [132.65, 140.41, 3, "Masjid gumbazining ichi deyarli butunlay oltin bilan qoplangan va bu go'zallik bugun ham ko'rganlarni hayratda qoldiradi."], [141.14, 144.7, 4, "Mana, Registonning uchala madrasasi bilan tanishdingiz."], [144.7, 148.75, 4, "Ular olti asr davomida Samarqandning yuragi bo'lib kelmoqda."], [148.75, 153.63, 4, "Endi «Erkin yurish» bo'limiga o'tib, maydon bo'ylab o'zingiz aylanib chiqing."], [153.63, 156.9, 4, "Virtual History bilan sayohat qilganingiz uchun rahmat!"]];
+const SUBS = [[0.15, 3.04, 0, "Virtual History loyihasiga xush kelibsiz!"], [3.04, 7.99, 0, "Siz hozir qadimiy Samarqandning qoq markazida — Registon maydonida turibsiz."], [7.99, 11.58, 0, "«Registon» so'zi «qumli joy» degan ma'noni bildiradi."], [11.58, 20.37, 0, "Asrlar davomida bu yer shaharning bosh maydoni bo'lgan: bu yerda xalq yig'ilgan, hukmdorlarning farmonlari o'qilgan, savdo-sotiq qilingan."], [20.37, 24.42, 0, "Bugun maydonni uch tomondan uchta ulug'vor madrasa o'rab turadi."], [24.42, 27.96, 0, "Keling, ular qanday paydo bo'lganini birga ko'ramiz."], [28.92, 33.21, 1, "Maydonning g'arb tomonida turgan bu bino — Ulug'bek madrasasi."], [33.21, 44.37, 1, "Uni XV asr boshida, 1417–1420-yillar oralig'ida, Amir Temurning nevarasi, buyuk astronom Mirzo Ulug'bek qurdirgan."], [44.37, 46.88, 1, "Bu Registondagi eng qadimiy bino."], [46.88, 56.12, 1, "Madrasa o'z davrining eng yirik ilm markazlaridan biri bo'lgan: bu yerda diniy fanlar bilan birga matematika va astronomiya ham o'qitilgan."], [56.12, 61.41, 1, "Qozizoda Rumiy kabi mashhur olimlarning nomi Ulug'bek ilmiy maktabi bilan bog'liq."], [61.41, 66.81, 1, "Hatto rasadxona qurilgunga qadar osmon kuzatuvlari ham shu binoda olib borilgan."], [67.71, 71.8, 2, "Endi ro'parangizdagi binoga qarang — bu Sher-Dor madrasasi."], [71.8, 82.68, 2, "U Ulug'bek madrasasidan ikki yuz yil keyin, 1619–1636-yillarda, Samarqand hokimi Yalangto'sh Bahodir buyrug'i bilan qurilgan."], [82.68, 89.73, 2, "Madrasa Ulug'bek madrasasining aynan qarshisida, uning ko'zgudagi aksidek qilib bunyod etilgan."], [89.73, 94.31, 2, "Me'mori — Abdujabbor, bezaklarini esa usta Muhammad Abbos yaratgan."], [94.31, 99.67, 2, "Peshtoqqa diqqat qiling: quyosh fonida ohularni quvayotgan sherlar tasvirlangan."], [99.67, 104.79, 2, "Shuning uchun xalq bu binoni «Sher-Dor», ya'ni «sherlar maskani» deb atagan."], [105.54, 109.72, 3, "Va nihoyat, maydonning shimol tomonida — Tillakori madrasasi."], [109.72, 117.98, 3, "U 1646–1660-yillarda, yana o'sha Yalangto'sh Bahodir buyrug'i bilan qurilgan."], [117.98, 120.66, 3, "Biroq hokim binoning bitganini ko'ra olmagan."], [120.66, 123.64, 3, "Bu Registondagi eng yosh madrasa."], [123.64, 129.45, 3, "U nafaqat o'quv maskani, balki uzoq vaqt Samarqandning bosh masjidlaridan biri bo'lgan."], [129.45, 132.65, 3, "«Tillakori» — «oltin bilan bezatilgan» degani."], [132.65, 140.41, 3, "Masjid gumbazining ichi deyarli butunlay oltin bilan qoplangan va bu go'zallik bugun ham ko'rganlarni hayratda qoldiradi."], [141.14, 144.7, 4, "Mana, Registonning uchala madrasasi bilan tanishdingiz."], [144.7, 148.75, 4, "Ular olti asr davomida Samarqandning yuragi bo'lib kelmoqda."], [148.75, 153.63, 4, "Endi «Erkin yurish» bo'limiga o'tib, maydon bo'ylab o'zingiz aylanib chiqing."], [153.63, 156.9, 4, "Virtual History bilan sayohat qilganingiz uchun rahmat!"]];
 
 // kamera kadrlari: t (s), p = joy [x, balandlik (maydondan), z], l = qarash nuqtasi [x, y (maydondan), z]
 const SHOTS = [
@@ -645,7 +645,7 @@ const SHOTS = [
   { t: 92,    p: [17, 30, 62],  l: [17, 4, 18] },
   { t: 96.5,  p: [27, 19, 26],  l: [51, 25, 26] },    // peshtoqdagi sherlar
   { t: 104.5, p: [30, 20, 26],  l: [51, 25, 26] },
-  { t: 109.5, p: [18, 2.4, 12], l: [18, 14, -30] },   // Tilya-Kori
+  { t: 109.5, p: [18, 2.4, 12], l: [18, 14, -30] },   // Tillakori
   { t: 123,   p: [16, 3, 4],    l: [16, 15, -30] },
   { t: 128.5, p: [12, 13, -6],  l: [-9, 23, -56] },   // gumbaz (masjid)
   { t: 140,   p: [22, 12, 6],   l: [10, 16, -40] },
@@ -668,8 +668,8 @@ const CARDS = [
   [84.0, 89.5, 'Ko\'zgudagi aks', "Ulug'bek  ↔  Sher-Dor"],
   [89.9, 94.2, 'Abdujabbor', 'Me\'mor · bezak: Muhammad Abbos'],
   [100.0, 104.6, 'Sher-Dor', '«sherlar maskani»'],
-  [110.5, 117.5, '1646–1660', 'Tilya-Kori'],
-  [129.6, 132.6, 'Tilya-Kori', '«oltin bilan bezatilgan»'],
+  [110.5, 117.5, '1646–1660', 'Tillakori'],
+  [129.6, 132.6, 'Tillakori', '«oltin bilan bezatilgan»'],
   [150.5, 157.5, 'VIRTUAL HISTORY', 'Registon · Samarqand'],
 ];
 // ajratiladigan joylar (dunyo koordinatalari, y maydondan): markaz va yarim o'lcham
@@ -708,9 +708,9 @@ if (FILM) {
     [1.2, 7.5, 'REGISTON', 'Samarqand · XV–XXI asrlar'],
     [17, 24, 'XV asr', "Ulug'bek madrasasi · 1417–1420"],
     [32.5, 39.5, 'Ilm markazi', 'astronomiya va matematika'],
-    [43.5, 50.5, 'XVII asr', 'Sher-Dor · Tilya-Kori'],
+    [43.5, 50.5, 'XVII asr', 'Sher-Dor · Tillakori'],
     [56.5, 61.8, 'Sher-Dor', '«sherlar maskani»'],
-    [66.5, 72.5, 'Tilya-Kori', '«oltin bilan bezatilgan»'],
+    [66.5, 72.5, 'Tillakori', '«oltin bilan bezatilgan»'],
     [77, 83.5, 'Savdo maydoni', 'karvonlar · bozor · farmonlar'],
     [84.5, 90, '2001 · UNESCO', "Jahon merosi ro'yxatida"],
     [90.5, 96.5, 'VIRTUAL HISTORY', 'Registon · Samarqand'],
@@ -828,7 +828,7 @@ const VR_SHOTS = [
   [67.7,  [27, 0, 29],   [51, 15, 26]],    // Sher-Dor
   [83.2,  [17, 16, 66],  [17, 8, 22]],     // ko'zgu: tepadan ikkala madrasa
   [92.6,  [30, 20.5, 26], [51, 25, 26]],   // sherlar mozaikasi qarshisida (havoda)
-  [105.5, [18, 0, 11],   [18, 14, -30]],   // Tilya-Kori
+  [105.5, [18, 0, 11],   [18, 14, -30]],   // Tillakori
   [127.2, [14, 9, -2],   [-4, 22, -48]],   // gumbaz va oltin
   [141.1, [17, 40, 108], [17, 2, 10]],     // yakun: yuqoridan
 ];
@@ -1006,12 +1006,12 @@ function madrasaAt(p) {
 const BUILD_SEQ = [
   { zi: 1, t0: 9.0, year: '1417', name: "Ulug'bek madrasasi" },
   { zi: 2, t0: 14.5, year: '1619', name: 'Sher-Dor madrasasi' },
-  { zi: 0, t0: 20.0, year: '1646', name: 'Tilya-Kori madrasasi' },
+  { zi: 0, t0: 20.0, year: '1646', name: 'Tillakori madrasasi' },
 ];
 let BUILD_DUR = 5, BUILD_TOP = 58, BUILD_END = 29.5;
 // uchala madrasa chiqib bo'lgach (20 + 5 = 25 s) qolgan hamma narsa 4 soniyada pastdan chiqadi
 let OTHERS_T0 = 25.0, OTHERS_DUR = 4.0;
-if (FILM) {   // filmda: Ulug'bek XV asr bo'limida, Sher-Dor va Tilya-Kori XVII asr bo'limida o'sib chiqadi
+if (FILM) {   // filmda: Ulug'bek XV asr bo'limida, Sher-Dor va Tillakori XVII asr bo'limida o'sib chiqadi
   BUILD_SEQ[0].t0 = 17.5; BUILD_SEQ[1].t0 = 44.0; BUILD_SEQ[2].t0 = 47.0;
   BUILD_DUR = 4.5; BUILD_END = 53; OTHERS_T0 = -1;   // filmda: atrof doim ko'rinadi
 }
@@ -1054,7 +1054,7 @@ function patchBuildMaterial(m) {
         .replace('#include <dithering_fragment>', `#include <dithering_fragment>
   gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(1.0, 0.85, 0.5) * 1.5, buildEdge);
   gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.86, 0.76, 0.58), dustEdge * 0.75);
-  if (uGold > 0.001) {          // Tilya-Kori: oltin jilo
+  if (uGold > 0.001) {          // Tillakori: oltin jilo
     vec4 tz = uZone[0];
     if (vBuildW.x > tz.x && vBuildW.x < tz.y && vBuildW.z > tz.z && vBuildW.z < tz.w && vBuildW.y > uBase) {
       float sheen = 0.5 + 0.5 * sin(vBuildW.y * 0.35 - vBuildW.x * 0.12 - uTime * 2.2);
@@ -1135,7 +1135,7 @@ const constel = new THREE.Group();
 constel.visible = false; constel.frustumCulled = false;
 constel.children.forEach((c) => { c.frustumCulled = false; });
 scene.add(constel);
-// oltin uchqunlar (Tilya-Kori oldida)
+// oltin uchqunlar (Tillakori oldida)
 const sparkN = 320, sparkGeo = new THREE.BufferGeometry(), sparkPos = new Float32Array(sparkN * 3), sparkSeed = [];
 for (let i = 0; i < sparkN; i++) sparkSeed.push([Math.random(), Math.random(), Math.random()]);
 sparkGeo.setAttribute('position', new THREE.BufferAttribute(sparkPos, 3));
@@ -1380,15 +1380,15 @@ function copyFrame() {
 // =====================================================================
 const QUESTIONS = [
   ["«Registon» so'zi nimani anglatadi?", ["Qumli joy", "Oltin maydon", "Sherlar maskani", "Ilm markazi"]],
-  ["Registondagi eng qadimiy bino qaysi?", ["Ulug'bek madrasasi", "Sher-Dor madrasasi", "Tilya-Kori madrasasi", "Bibixonim masjidi"]],
+  ["Registondagi eng qadimiy bino qaysi?", ["Ulug'bek madrasasi", "Sher-Dor madrasasi", "Tillakori madrasasi", "Bibixonim masjidi"]],
   ["Ulug'bek madrasasi qaysi yillarda qurilgan?", ["1417–1420", "1619–1636", "1646–1660", "1370–1380"]],
   ["Mirzo Ulug'bek kim bo'lgan?", ["Amir Temurning nevarasi, buyuk astronom", "Samarqand hokimi va me'mor", "Buxoro amiri", "Mashhur shoir"]],
   ["Ulug'bek madrasasida diniy fanlardan tashqari qaysi fanlar o'qitilgan?", ["Matematika va astronomiya", "Tibbiyot va kimyo", "Huquq va iqtisod", "Musiqa va rassomlik"]],
   ["Sher-Dor madrasasi kimning buyrug'i bilan qurilgan?", ["Yalangto'sh Bahodir", "Mirzo Ulug'bek", "Amir Temur", "Abdujabbor"]],
   ["Sher-Dor peshtoqida nima tasvirlangan?", ["Quyosh fonida ohularni quvayotgan sherlar", "Ot ustidagi chavandoz", "Oltin gumbaz", "Yulduzlar xaritasi"]],
   ["Sher-Dor madrasasining me'mori kim bo'lgan?", ["Abdujabbor", "Muhammad Abbos", "Qozizoda Rumiy", "Yalangto'sh Bahodir"]],
-  ["«Tilya-Kori» nomi nimani anglatadi?", ["Oltin bilan bezatilgan", "Sherlar maskani", "Qumli joy", "Yulduzli uy"]],
-  ["Tilya-Kori madrasasi o'quv maskanidan tashqari yana nima vazifani bajargan?", ["Samarqandning bosh masjidlaridan biri bo'lgan", "Rasadxona", "Karvonsaroy", "Hukmdor saroyi"]],
+  ["«Tillakori» nomi nimani anglatadi?", ["Oltin bilan bezatilgan", "Sherlar maskani", "Qumli joy", "Yulduzli uy"]],
+  ["Tillakori madrasasi o'quv maskanidan tashqari yana nima vazifani bajargan?", ["Samarqandning bosh masjidlaridan biri bo'lgan", "Rasadxona", "Karvonsaroy", "Hukmdor saroyi"]],
 ];   // har birida birinchi variant — to'g'ri javob (ko'rsatishda aralashtiriladi)
 const QW = 2048, QH = 1280, QPW = 3.0, QPH = QPW * QH / QW;
 const qCanvas = document.createElement('canvas'); qCanvas.width = QW; qCanvas.height = QH;
