@@ -600,7 +600,7 @@ const narrTime = () => NA.ctx.currentTime - NA.startAt;
 addEventListener('pointerdown', () => { if (NA.ctx && NA.ctx.state !== 'running') NA.ctx.resume().catch(() => {}); });
 // test uchun: ?debug=1 bo'lsa holatni tashqaridan ko'rish mumkin
 if (/[?&]debug=1/.test(location.search)) window.__vh = { get stage() { return stage; }, get videoState() { return videoState; }, get mode() { return mode; }, startVideo: () => startVideo(), skip: () => whiteTransition(), vid: () => document.getElementById('vidEl'), quiz: () => ({ on: quiz.on, i: quiz.i, phase: quiz.phase, right: quiz.right, wrong: quiz.wrong, okIdx: quiz.opts.findIndex((o) => o.ok) }), choose: (i) => quizChoose(i), endTour: () => { tourT = tourTotal - 0.5; } };
-const NARR_ID = FILM ? 'film' : 'sayohat';   // film rejimida: audio/film.mp3 (bo'lsa)
+const NARR_ID = FILM ? 'film' : 'sayohat_m';   // sayohat_m: diktor + fon musiqa (Atlas • Uzbekistan, Pixabay)   // film rejimida: audio/film.mp3 (bo'lsa)
 
 function loadAudio(id) {
   return new Promise((resolve) => {
