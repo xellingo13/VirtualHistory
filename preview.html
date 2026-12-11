@@ -59,6 +59,7 @@
   body.info-open #hud { display: none; }
   body.info-open #bar { right: calc(min(430px, 94vw) + 24px); }
   body.menu #bar, body.menu #hud, body.menu #sub, body.menu #info { display: none !important; }
+  body.quiz #bar, body.quiz #hud, body.quiz #sub, body.quiz #info, body.quiz #buildYear { display: none !important; }
   #credit { position: fixed; right: 10px; bottom: 6px; font: 400 10px Inter, system-ui, sans-serif; color: rgba(255,255,255,0.45); pointer-events: none; z-index: 5; }
   body.menu #credit, body.film #credit { display: none; }
   .overlay { position: fixed; inset: 0; z-index: 20; color: #fff; overflow-y: auto;
@@ -598,7 +599,7 @@ const narrTime = () => NA.ctx.currentTime - NA.startAt;
 // birinchi bosishda ovoz qurilmasini yoqib qo'yamiz (brauzer talabi)
 addEventListener('pointerdown', () => { if (NA.ctx && NA.ctx.state !== 'running') NA.ctx.resume().catch(() => {}); });
 // test uchun: ?debug=1 bo'lsa holatni tashqaridan ko'rish mumkin
-if (/[?&]debug=1/.test(location.search)) window.__vh = { get stage() { return stage; }, get videoState() { return videoState; }, get mode() { return mode; }, startVideo: () => startVideo(), skip: () => whiteTransition(), vid: () => document.getElementById('vidEl') };
+if (/[?&]debug=1/.test(location.search)) window.__vh = { get stage() { return stage; }, get videoState() { return videoState; }, get mode() { return mode; }, startVideo: () => startVideo(), skip: () => whiteTransition(), vid: () => document.getElementById('vidEl'), quiz: () => ({ on: quiz.on, i: quiz.i, phase: quiz.phase, right: quiz.right, wrong: quiz.wrong, okIdx: quiz.opts.findIndex((o) => o.ok) }), choose: (i) => quizChoose(i), endTour: () => { tourT = tourTotal - 0.5; } };
 const NARR_ID = FILM ? 'film' : 'sayohat';   // film rejimida: audio/film.mp3 (bo'lsa)
 
 function loadAudio(id) {
@@ -763,8 +764,8 @@ function tourSub() {
   return { sec, si };
 }
 function tourEnded() {
-  // ochkida sayohat tugagach erkin yurishga o'tamiz (maydon markazida)
-  if (inVR()) { placeAtSpot(SPOTS[0]); setMode('walk'); }
+  // sayohat tugagach: maydon o'rtasida savollar paneli (keyin "Erkin aylanish")
+  if (!CLEAN) startQuiz();
 }
 function tourUpdate(dt) {
   tourClock(dt);
@@ -1372,6 +1373,217 @@ function copyFrame() {
   setHud('Kadr nusxalandi: ' + s);
 }
 
+
+// =====================================================================
+//  SAVOLLAR: sayohatdan keyin maydon o'rtasida panel, 10 ta savol, natija,
+//  so'ng "Erkin aylanish". Savollar va variantlar har safar aralashtiriladi.
+// =====================================================================
+const QUESTIONS = [
+  ["«Registon» so'zi nimani anglatadi?", ["Qumli joy", "Oltin maydon", "Sherlar maskani", "Ilm markazi"]],
+  ["Registondagi eng qadimiy bino qaysi?", ["Ulug'bek madrasasi", "Sher-Dor madrasasi", "Tilya-Kori madrasasi", "Bibixonim masjidi"]],
+  ["Ulug'bek madrasasi qaysi yillarda qurilgan?", ["1417–1420", "1619–1636", "1646–1660", "1370–1380"]],
+  ["Mirzo Ulug'bek kim bo'lgan?", ["Amir Temurning nevarasi, buyuk astronom", "Samarqand hokimi va me'mor", "Buxoro amiri", "Mashhur shoir"]],
+  ["Ulug'bek madrasasida diniy fanlardan tashqari qaysi fanlar o'qitilgan?", ["Matematika va astronomiya", "Tibbiyot va kimyo", "Huquq va iqtisod", "Musiqa va rassomlik"]],
+  ["Sher-Dor madrasasi kimning buyrug'i bilan qurilgan?", ["Yalangto'sh Bahodir", "Mirzo Ulug'bek", "Amir Temur", "Abdujabbor"]],
+  ["Sher-Dor peshtoqida nima tasvirlangan?", ["Quyosh fonida ohularni quvayotgan sherlar", "Ot ustidagi chavandoz", "Oltin gumbaz", "Yulduzlar xaritasi"]],
+  ["Sher-Dor madrasasining me'mori kim bo'lgan?", ["Abdujabbor", "Muhammad Abbos", "Qozizoda Rumiy", "Yalangto'sh Bahodir"]],
+  ["«Tilya-Kori» nomi nimani anglatadi?", ["Oltin bilan bezatilgan", "Sherlar maskani", "Qumli joy", "Yulduzli uy"]],
+  ["Tilya-Kori madrasasi o'quv maskanidan tashqari yana nima vazifani bajargan?", ["Samarqandning bosh masjidlaridan biri bo'lgan", "Rasadxona", "Karvonsaroy", "Hukmdor saroyi"]],
+];   // har birida birinchi variant — to'g'ri javob (ko'rsatishda aralashtiriladi)
+const QW = 2048, QH = 1280, QPW = 3.0, QPH = QPW * QH / QW;
+const qCanvas = document.createElement('canvas'); qCanvas.width = QW; qCanvas.height = QH;
+const qg = qCanvas.getContext('2d');
+const qTex = new THREE.CanvasTexture(qCanvas); qTex.colorSpace = THREE.SRGBColorSpace; qTex.anisotropy = 8;
+// panel birinchi kerak bo'lganda yaratiladi (egilgan geometriya menyu bo'limida e'lon qilingan)
+const quizMesh = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ map: qTex, transparent: true, depthTest: false, depthWrite: false, fog: false, side: THREE.DoubleSide }));
+quizMesh.renderOrder = 100; quizMesh.visible = false;
+scene.add(quizMesh);
+let quizGeoReady = false;
+const quiz = { on: false, order: [], i: 0, opts: [], pick: -1, right: 0, wrong: 0, phase: 'q', t: 0, hover: null, hits: [], fade: -1, dirty: true };
+const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+function qrr(x, y, w, h, r) { qg.beginPath(); qg.moveTo(x + r, y); qg.arcTo(x + w, y, x + w, y + h, r); qg.arcTo(x + w, y + h, x, y + h, r); qg.arcTo(x, y + h, x, y, r); qg.arcTo(x, y, x + w, y, r); qg.closePath(); }
+function qwrap(text, maxW) {
+  const words = text.split(' '), lines = []; let ln = '';
+  for (const w of words) { const t = ln ? ln + ' ' + w : w; if (qg.measureText(t).width > maxW && ln) { lines.push(ln); ln = w; } else ln = t; }
+  if (ln) lines.push(ln); return lines;
+}
+function quizDraw() {
+  quiz.dirty = false;
+  const g = qg; g.clearRect(0, 0, QW, QH);
+  const blur = quiz.fade >= 0 ? quiz.fade * 14 : 0;
+  g.filter = blur > 0.2 ? `blur(${blur}px)` : 'none';
+  qrr(8, 8, QW - 16, QH - 16, 56);
+  const bg = g.createLinearGradient(0, 0, 0, QH); bg.addColorStop(0, 'rgba(10,22,42,0.88)'); bg.addColorStop(1, 'rgba(8,16,32,0.92)');
+  g.fillStyle = bg; g.fill(); g.lineWidth = 4; g.strokeStyle = 'rgba(212,175,95,0.85)'; g.stroke();
+  qrr(26, 26, QW - 52, QH - 52, 44); g.lineWidth = 1.5; g.strokeStyle = 'rgba(212,175,95,0.35)'; g.stroke();
+  quiz.hits = [];
+  g.textBaseline = 'middle';
+  if (quiz.phase !== 'result') {
+    const n = quiz.order.length, k = quiz.order[quiz.i], [q] = QUESTIONS[k];
+    g.textAlign = 'left'; g.font = BF(40, 700); g.fillStyle = '#d4af5f';
+    g.fillText(`SAVOLLAR  ·  ${quiz.i + 1} / ${n}`, 110, 112);
+    g.fillStyle = 'rgba(255,255,255,0.12)'; qrr(110, 150, QW - 220, 10, 5); g.fill();
+    g.fillStyle = '#d4af5f'; qrr(110, 150, (QW - 220) * (quiz.i + (quiz.phase === 'fb' ? 1 : 0)) / n, 10, 5); g.fill();
+    g.font = BF(70, 700); g.fillStyle = '#ffffff';
+    qwrap(q, QW - 240).slice(0, 3).forEach((ln, j) => g.fillText(ln, 110, 268 + j * 86));
+    const BW = 880, BH = 200, X0 = 110, X1 = QW - 110 - BW, Y0 = 560, Y1 = 800;
+    quiz.opts.forEach((o, j) => {
+      const x = j % 2 ? X1 : X0, y = j < 2 ? Y0 : Y1;
+      let fill = 'rgba(255,255,255,0.07)', stroke = 'rgba(212,175,95,0.45)';
+      if (quiz.phase === 'q' && quiz.hover === j) { fill = 'rgba(212,175,95,0.22)'; stroke = '#d4af5f'; }
+      if (quiz.phase === 'fb') {
+        if (o.ok) { fill = 'rgba(46,160,90,0.85)'; stroke = '#7be0a2'; }
+        else if (j === quiz.pick) { fill = 'rgba(200,60,60,0.85)'; stroke = '#ff9a9a'; }
+      }
+      qrr(x, y, BW, BH, 28); g.fillStyle = fill; g.fill(); g.lineWidth = 3; g.strokeStyle = stroke; g.stroke();
+      g.fillStyle = 'rgba(212,175,95,0.95)'; g.beginPath(); g.arc(x + 70, y + BH / 2, 38, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#0a1628'; g.font = BF(44, 800); g.textAlign = 'center'; g.fillText('ABCD'[j], x + 70, y + BH / 2 + 2);
+      g.textAlign = 'left'; g.fillStyle = '#ffffff'; g.font = BF(46, 600);
+      const ls = qwrap(o.t, BW - 170).slice(0, 2);
+      ls.forEach((ln, m) => g.fillText(ln, x + 135, y + BH / 2 + (m - (ls.length - 1) / 2) * 56));
+      if (quiz.phase === 'q') quiz.hits.push({ id: j, x, y, w: BW, h: BH });
+    });
+  } else {
+    g.textAlign = 'center'; g.font = "700 120px 'Cinzel', serif"; g.fillStyle = '#d4af5f';
+    g.fillText('NATIJA', QW / 2, 190);
+    const card = (x, num, label, c1, c2) => {
+      qrr(x, 300, 640, 360, 36); g.fillStyle = c1; g.fill(); g.lineWidth = 4; g.strokeStyle = c2; g.stroke();
+      g.fillStyle = '#ffffff'; g.font = BF(190, 800); g.fillText(String(num), x + 320, 450);
+      g.font = BF(56, 600); g.fillText(label, x + 320, 590);
+    };
+    card(QW / 2 - 680, quiz.right, "to'g'ri", 'rgba(46,160,90,0.55)', '#7be0a2');
+    card(QW / 2 + 40, quiz.wrong, "noto'g'ri", 'rgba(200,60,60,0.5)', '#ff9a9a');
+    g.font = BF(54, 500); g.fillStyle = 'rgba(235,240,250,0.92)';
+    g.fillText(quiz.right >= 9 ? "Ajoyib! Siz haqiqiy Registon bilimdonisiz." : quiz.right >= 6 ? 'Yaxshi natija! Davom eting.' : "Sayohatni yana bir bor ko'rib chiqing — albatta uddalaysiz!", QW / 2, 780);
+    const bx = QW / 2 - 470, by = 900, bw = 940, bh = 190;
+    qrr(bx, by, bw, bh, 95);
+    const gr = g.createLinearGradient(0, by, 0, by + bh); gr.addColorStop(0, quiz.hover === 'free' ? '#f3d58a' : '#e2c06f'); gr.addColorStop(1, quiz.hover === 'free' ? '#d4ad55' : '#b8923f');
+    g.fillStyle = gr; g.fill();
+    g.fillStyle = '#0a1628'; g.font = BF(70, 800); g.fillText('Erkin aylanish  →', QW / 2, by + bh / 2 + 3);
+    if (quiz.fade < 0) quiz.hits.push({ id: 'free', x: bx, y: by, w: bw, h: bh });
+  }
+  g.filter = 'none';
+  qTex.needsUpdate = true;
+}
+function startQuiz() {
+  if (!quizGeoReady) { quizMesh.geometry.dispose(); quizMesh.geometry = curvedPlane(QPW, QPH, 64); quizGeoReady = true; }
+  quiz.on = true; quiz.order = shuffle(QUESTIONS.map((_, i) => i)); quiz.i = 0; quiz.right = 0; quiz.wrong = 0; quiz.fade = -1;
+  quizNextQ(true);
+  mode = 'quiz';
+  audioPause();
+  document.body.classList.add('quiz');
+  // maydon o'rtasiga qo'yamiz, panel ko'z oldida
+  if (inVR()) placeAtSpot(SPOTS[0]);
+  else {
+    const s0 = SPOTS[0]; W.x = s0.p[0]; W.z = s0.p[1]; W.g = floorFrom(W.x, W.z, plazaY + 10) ?? plazaY; W.camY = W.g + EYE;
+    const la = lookAngles(V(W.x, W.camY, W.z), V(...s0.look)); W.yaw = la.yaw; W.pitch = 0;
+    camera.fov = 60; camera.updateProjectionMatrix();
+    camera.position.set(W.x, W.camY, W.z); camera.rotation.set(0, W.yaw, 0, 'YXZ');
+  }
+  setTimeout(placeQuizPanel, 50);
+  quizMesh.visible = true; quizMesh.material.opacity = 1; quizMesh.scale.setScalar(1);
+  logEvent("Savollar boshlandi");
+}
+function placeQuizPanel() {
+  const vc = inVR() ? renderer.xr.getCamera() : camera;
+  const p = new THREE.Vector3(), d = new THREE.Vector3();
+  vc.getWorldPosition(p); vc.getWorldDirection(d); d.y = 0; d.normalize();
+  const dist = inVR() ? 2.5 : 2.2;
+  quizMesh.position.set(p.x + d.x * dist, p.y - (inVR() ? 0.15 : 0), p.z + d.z * dist);
+  quizMesh.lookAt(p.x, quizMesh.position.y, p.z);
+}
+function quizNextQ(first) {
+  if (!first) quiz.i++;
+  if (quiz.i >= quiz.order.length) { quiz.phase = 'result'; quiz.hover = null; quiz.dirty = true; logEvent(`Savollar natijasi: ${quiz.right}/${quiz.order.length}`); return; }
+  const [, opts] = QUESTIONS[quiz.order[quiz.i]];
+  quiz.opts = shuffle(opts.map((t, j) => ({ t, ok: j === 0 })));
+  quiz.phase = 'q'; quiz.pick = -1; quiz.hover = null; quiz.dirty = true;
+}
+function quizChoose(id) {
+  if (quiz.fade >= 0) return;
+  if (id === 'free') { quiz.fade = 0; quiz.hover = null; return; }
+  if (quiz.phase !== 'q' || typeof id !== 'number') return;
+  quiz.pick = id; quiz.phase = 'fb'; quiz.t = 0; quiz.dirty = true;
+  if (quiz.opts[id].ok) quiz.right++; else quiz.wrong++;
+}
+function quizHitFromRay(o, d) {
+  ray.set(o, d); ray.far = 20;
+  const h = ray.intersectObject(quizMesh, false)[0]; ray.far = Infinity;
+  if (!h || !h.uv) return null;
+  const x = h.uv.x * QW, y = (1 - h.uv.y) * QH;
+  const b = quiz.hits.find((b) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h);
+  return b ? b.id : null;
+}
+function quizHitCtrl(c) { return quizHitFromRay(V(0, 0, 0).setFromMatrixPosition(c.matrixWorld), V(0, 0, -1).transformDirection(c.matrixWorld)); }
+function quizHitMouse(e) {
+  const r = new THREE.Raycaster(); r.setFromCamera(new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1), camera);
+  return quizHitFromRay(r.ray.origin, r.ray.direction);
+}
+cv.addEventListener('pointermove', (e) => { if (mode !== 'quiz' || inVR()) return; const h = quizHitMouse(e); if (h !== quiz.hover) { quiz.hover = h; quiz.dirty = true; cv.style.cursor = h !== null ? 'pointer' : ''; } });
+cv.addEventListener('click', (e) => { if (mode !== 'quiz' || inVR()) return; const h = quizHitMouse(e); if (h !== null) quizChoose(h); });
+function quizUpdate(dt) {
+  if (!inVR()) { camera.position.set(W.x, W.camY, W.z); camera.rotation.set(0, W.yaw, 0, 'YXZ'); }
+  else {   // nur bilan ko'rsatilgan tugmani yoritish
+    let hv = null; for (const c of vrCtrls) { const h = quizHitCtrl(c); if (h !== null) hv = h; }
+    if (hv !== quiz.hover) { quiz.hover = hv; quiz.dirty = true; }
+  }
+  if (quiz.phase === 'fb') { quiz.t += dt; if (quiz.t > 1.3) quizNextQ(false); }
+  if (quiz.fade >= 0) {   // "Erkin aylanish": panel xiralashib yo'qoladi
+    quiz.fade = Math.min(1, quiz.fade + dt / 0.8);
+    quizMesh.material.opacity = 1 - quiz.fade; quizMesh.scale.setScalar(1 + quiz.fade * 0.06);
+    quiz.dirty = true;
+    if (quiz.fade >= 1) endQuiz();
+  }
+  if (quiz.dirty) quizDraw();
+}
+function endQuiz() {
+  quiz.on = false; quizMesh.visible = false; quiz.fade = -1;
+  document.body.classList.remove('quiz'); cv.style.cursor = '';
+  mode = 'init'; setMode('walk');
+  if (inVR()) { const hp = new THREE.Vector3(); renderer.xr.getCamera().getWorldPosition(hp); W.x = hp.x; W.z = hp.z; W.g = dolly.position.y; }
+  logEvent('Erkin aylanish boshlandi');
+}
+
+// =====================================================================
+//  VR: Quest joystiklari bilan erkin yurish
+//  chap joystik — yurish (qarash yo'nalishiga nisbatan), o'ng joystik — 30° burilish
+// =====================================================================
+const VR_WALK = 2.0, VR_RUN = 4.0;   // m/s (joystik oxirigacha bosilsa tezroq)
+let snapReady = true;
+const tmpHead = new THREE.Vector3(), tmpDir = new THREE.Vector3();
+function vrWalkUpdate(dt) {
+  const ses = renderer.xr.getSession(); if (!ses || !model) return;
+  let mx = 0, my = 0, tx = 0;
+  for (const src of ses.inputSources) {
+    const gp = src.gamepad; if (!gp || gp.axes.length < 4) continue;
+    const ax = gp.axes[2], ay = gp.axes[3];
+    if (src.handedness === 'left') { mx = ax; my = ay; } else if (src.handedness === 'right') tx = ax;
+  }
+  const dz = (v) => (Math.abs(v) < 0.15 ? 0 : (v - Math.sign(v) * 0.15) / 0.85);
+  mx = dz(mx); my = dz(my);
+  const vc = renderer.xr.getCamera();
+  vc.getWorldPosition(tmpHead);
+  // o'ng joystik: 30° ga burilish (bosh atrofida)
+  if (Math.abs(tx) > 0.7 && snapReady) {
+    snapReady = false;
+    const ang = -Math.sign(tx) * Math.PI / 6;
+    const ox = dolly.position.x - tmpHead.x, oz = dolly.position.z - tmpHead.z, c = Math.cos(ang), sn = Math.sin(ang);
+    dolly.position.x = tmpHead.x + ox * c + oz * sn; dolly.position.z = tmpHead.z - ox * sn + oz * c;
+    dolly.rotation.y += ang;
+  } else if (Math.abs(tx) < 0.3) snapReady = true;
+  if (!mx && !my) return;
+  vc.getWorldDirection(tmpDir); tmpDir.y = 0; tmpDir.normalize();
+  const rx = -tmpDir.z, rz = tmpDir.x;     // o'ng tomon
+  const mag = Math.min(1, Math.hypot(mx, my));
+  const sp = (mag > 0.95 ? VR_RUN : VR_WALK) * dt;
+  const vx = (tmpDir.x * -my + rx * mx), vz = (tmpDir.z * -my + rz * mx), vl = Math.hypot(vx, vz) || 1;
+  W.x = tmpHead.x; W.z = tmpHead.z; W.g = dolly.position.y; W.camY = W.g + EYE;
+  const x0 = W.x, z0 = W.z;
+  tryMove((vx / vl) * sp * mag, (vz / vl) * sp * mag);   // devorlar va zinapoyalar hisobga olinadi
+  dolly.position.x += W.x - x0; dolly.position.z += W.z - z0;
+  dolly.position.y += (W.g - dolly.position.y) * Math.min(1, dt * 10);
+}
+
 // =====================================================================
 //  VR: tetik bilan teleport (videorolik VR'da hali yo'q)
 // =====================================================================
@@ -1392,7 +1604,7 @@ for (let i = 0; i < 2; i++) {
   c.addEventListener('selectstart', () => {
     if (NA.ctx && NA.ctx.state !== 'running') NA.ctx.resume().catch(() => {});
     if (vidNeedsUnmute && !vidEl.paused) { vidEl.muted = false; vidNeedsUnmute = false; }
-    if (stage !== 'app') vrMenuSelect(c); else if (mode !== 'tour') teleportFrom(c);
+    if (stage !== 'app') vrMenuSelect(c); else if (mode === 'quiz') { const h = quizHitCtrl(c); if (h !== null) quizChoose(h); } else if (mode !== 'tour') teleportFrom(c);
   });
   c.addEventListener('squeezestart', () => { if (stage === 'app' && mode === 'tour') jumpLeg(1); else if (stage === 'video') whiteTransition(); });   // yon tugma: keyingi bo'lim / videoni o'tkazish
   c.add(new THREE.Line(
@@ -2064,6 +2276,8 @@ renderer.setAnimationLoop(() => {
     if (!inVR()) {
       if (mode === 'walk') walkUpdate(dt); else if (mode === 'tour') tourUpdate(rawDt); else if (mode === 'orbit') orbitUpdate(rawDt);
     } else if (mode === 'tour') vrTourUpdate(rawDt);
+    else if (mode === 'walk') vrWalkUpdate(dt);
+    if (mode === 'quiz') quizUpdate(rawDt);
     if (!(inVR() && mode === 'tour')) { vrPanel.visible = false; vrArrow.visible = false; }
     buildUpdate();
     fxUpdate(clock.elapsedTime);
