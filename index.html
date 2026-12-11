@@ -2212,13 +2212,7 @@ async function init() {
   };
   plazaY = floorFrom(17, 26, bbox.max.y + 10, 200) ?? 0;
 
-  for (const [t, tx, x, z, lift] of LABELS) {
-    const m = makeLabel(t, tx, 6);
-    m.position.set(x, (floorFrom(x, z, plazaY + 10) ?? plazaY) + lift, z);
-  }
-  const cr = makeLabel('Model muallifi', 'Registan Complex, Samarkand, Uzbekistan — Global Digital Heritage and GDH-Afrika. CC Attribution-NonCommercial. Faqat sinov uchun.', 5);
-  cr.position.set(17, plazaY + 2.2, 36);
-  cr.userData.credit = true;
+  // erkin yurishda madrasalar oldida yozuvlar chiqmaydi (mualliflik sayohat oxirida ko'rsatiladi)
 
   if (!TRAILER) {
     narr = await narrP;
